@@ -7,7 +7,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `build/` | 打包链本体（本仓库唯一自己写的代码）：`__main__` 入口、fetch/assemble/smoke/package/verify/sync/pin、`pack.py` 打拓展包、`config.py` 按清单生成配置 |
+| `build/` | 打包链本体（本仓库唯一自己写的代码）：`__main__` 入口、fetch/assemble/smoke/regress/package/verify/sync/pin、`pack.py` 打拓展包、`config.py` 按清单生成配置 |
 | `manifests/components.yml` | 组件**规则**（kind / 装到哪 / exclude / paths / license），不含版本号 |
 | `manifests/packs/*.yml` | 档位包的组件清单（`full: true` 为全量包，否则是补丁包）；版本同样进 lock，键是 `<pack>/<id>` |
 | `manifests/config.yml` | **配置清单**：VF 预设表（按键 / vpy / 名称 / 依赖）+ 每个档位包启用哪几个预设 + `native` 原生滤镜段（menu.conf 里的独立块，目前只有 DLSS 帧生成），`build/config.py` 据此生成配置 |
@@ -56,6 +56,7 @@ pip install -r requirements.txt        # 仅构建期需要 PyYAML
 python -m build ci                     # 本地复现 CI：fetch→assemble→smoke→package→verify（合并前门槛）
 python -m build all                    # 跳过 fetch，复用下载缓存
 python -m build smoke                  # 冒烟：python import / mpv --version / vf=vapoursynth
+python -m build regress                # 打包后回归：逐个起 mpv 跑启用的 VS 预设与原生滤镜（--gpu 真跑）
 python -m build verify --stage         # 校验 stage 结构/禁止项
 python -m build verify --asset ..\dist\<zip>   # 归档默认落在共享 dist\
 python -m build.pin --id <id> --url <url>   # 换版本唯一正确做法：下载→算 sha256→写 lock
@@ -66,7 +67,9 @@ python -m build pack [--name <pack>]   # 打拓展包（不带顶层目录的补
 python -m build.pin --pack <pack> --id <id> --url <url>   # 拓展包组件的 pin（lock 键 <pack>/<id>）
 ```
 
-没有单元测试、lint、typecheck；验证就等于 `smoke` + `verify`。完整构建会下载数百 MB
+没有单元测试、lint、typecheck；验证就等于 `smoke` + `regress` + `verify`。`regress` 会逐个
+起 mpv 跑清单里启用的预设与原生滤镜（默认跳过需要 GPU 的条目，`--gpu` 才真渲染）；
+完整构建会下载数百 MB
 （缓存在 `repos\.cache\downloads`；CI 的 actions/cache 以 lock 哈希为 key）——用户没要求就别顺手跑 `ci`。
 
 ## 硬约束

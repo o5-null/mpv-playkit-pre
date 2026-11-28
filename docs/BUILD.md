@@ -42,6 +42,7 @@ build/assemble.py          装配 stage（组件 -> 配置清单生成 portable_
 build/config.py            按 manifests/config.yml 生成预设区、裁掉未启用的 vpy
 portable_config/           本地维护的基准配置（mpv-lazy 最后发版；仅 shaders/ 跟随上游）
 build/smoke.py             python imports / mpv --version / vf=vapoursynth
+build/regress.py           打包后回归：逐个预设与原生滤镜起 mpv（--gpu 真跑）
 build/package.py           出包 + .sha256：默认 7z（-mx=7），--format zip 出确定性 zip
 build/sevenzip.py          7z 定位、创建、列名、读成员（verify 复用）
 build/pack.py              装配并打包拓展包（补丁归档）
@@ -68,6 +69,7 @@ python -m build all
   │    ├─ write_build_info()         BUILD_INFO.json（含 inputs_hash / lock_digest）
   │    └─ verify_stage_minimum()     必需项检查（支持 glob）
   ├─ smoke(stage)                    python 侧 import + mpv 侧 lavfi 恒等 vpy
+  ├─ regress(stage, "base")          逐条预设/原生滤镜起 mpv（无 GPU 时跳过 GPU 条目）
   ├─ package.package_stage()         默认 7z（LZMA2 -mx=7），--format zip 时确定性 zip
   ├─ verify.check_stage()            禁止项：__pycache__ / .pyc / sdk / 7z.exe ...
   └─ verify.check_archive()          根目录唯一、必需文件、禁止目录
@@ -301,7 +303,8 @@ PACK_INFO.json                             包名、组件清单、lock_digest
 ## CI
 
 `.github/workflows/build.yml`：每日定时 / 手动 / PR → fetch → assemble → smoke → verify
-→ 打两个全量档位包并逐个校验 → 上传单个 artifact `mpv-playkit-pre-windows-x64`
+→ 打两个全量档位包并逐个校验 → regress（逐个预设与原生滤镜起 mpv，runner 无显卡所以 GPU 条目跳过）
+→ 上传单个 artifact `mpv-playkit-pre-windows-x64`
 （含 `*-vsdlssg.7z`、`*-vs-aji.7z` 及各自 `.sha256`，14 天）。**故意不发布 release、不推 tag**，产物只走 artifact。
 不 push 触发：本地全绿再推，避免每次推送失败都刷一封信。
 

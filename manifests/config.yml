@@ -33,6 +33,7 @@ presets:
     label: 预设 补帧 Dlss 2-6x (DLC-vsFG)
     requires: vsdlssg 引擎 vdlssg
     multi: true
+    gpu: true
 
   - id: xessfg
     key: "("
@@ -40,6 +41,7 @@ presets:
     label: 预设 补帧 XeSS-FG 2× (DLC-vsFG)
     requires: vsdlssg 引擎 vxessfg
     multi: true
+    gpu: true
 
   - id: vfg
     key: ")"
@@ -47,6 +49,7 @@ presets:
     label: 预设 补帧 VFG 2-6× (DLC-vsFG)
     requires: vsdlssg 引擎 vvfg
     multi: true
+    gpu: true
 
   - id: fsr4
     key: "_"
@@ -54,6 +57,7 @@ presets:
     label: 预设 补帧 FSR4 (DLC-vsFG)
     requires: vsdlssg 引擎 vfsr4
     multi: true
+    gpu: true
 
   # 下面四个是 aji（AnimeJaNai libaji）的叠层，全部走同一个脚本 vs/MIX_AJI.vpy：
   # mpv 一条 vf 链只允许一个 vapoursynth 实例，插帧/超分/时序只能在同一个 vpy 里串联。
@@ -71,6 +75,7 @@ presets:
     label: 预设 补帧 RIFE (Aji 2-6×)
     requires: vsaji 运行时
     multi: true
+    gpu: true
 
   - id: aji_upscale
     key: "="
@@ -79,6 +84,7 @@ presets:
       - stages u
     label: 预设 超分 Aji 2×
     requires: vsaji 运行时
+    gpu: true
 
   - id: aji_tfix
     key: "?"
@@ -87,6 +93,7 @@ presets:
       - stages t
     label: 预设 时序 Aji
     requires: vsaji 运行时
+    gpu: true
 
   - id: aji_stack
     key: "<"
@@ -97,6 +104,7 @@ presets:
     label: 预设 叠加 补帧+超分+时序 (Aji)
     requires: vsaji 运行时
     multi: true
+    gpu: true
 
 # 原生滤镜段：menu.conf 里紧跟 VS 预设区、在着色器之前的独立标记区
 # （# >>> playkit-config:native / # <<< playkit-config:native）。
@@ -124,6 +132,8 @@ native:
       params:
         dll: vs-plugins/vdlssg.dll
         proxy_dir: vs-plugins/dlss45
+      # 原生滤镜只认 D3D11 硬件帧，回归测试里先切 hwdec 再跑
+      gpu: true
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。

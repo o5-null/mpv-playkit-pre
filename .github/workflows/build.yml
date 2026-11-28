@@ -69,6 +69,10 @@ jobs:
       - name: 打全量包
         run: python -m build pack
 
+      # 回归：逐个起 mpv 跑启用的 VS 预设与原生滤镜；runner 无显卡，GPU 条目自动跳过
+      - name: 回归测试
+        run: python -m build regress
+
       - name: 校验全量包
         shell: bash
         run: |

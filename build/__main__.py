@@ -3,6 +3,7 @@
     python -m build fetch                 只下载组件
     python -m build assemble              装配 stage
     python -m build smoke                 冒烟测试
+    python -m build regress               打包后回归：逐个跑启用的 VS 预设与原生滤镜
     python -m build package               打包 zip（含 .sha256）
     python -m build verify                校验 stage / 归档
     python -m build all                   assemble -> smoke -> package -> verify
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 from . import assemble as assemble_mod
-from . import common, config as config_mod, fetch, pack as pack_mod, package, smoke, sync as sync_mod, verify
+from . import common, config as config_mod, fetch, pack as pack_mod, package, regress as regress_mod, smoke, sync as sync_mod, verify
 
 def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--version", help="包版本，默认取 VERSION + 提交短哈希")
@@ -135,6 +136,19 @@ def main(argv: list[str] | None = None) -> int:
     p_smoke.add_argument("--stage", nargs="?", const=None,
                          help="stage 目录，默认按版本推导（可只写 --stage）")
 
+    p_reg = sub.add_parser("regress", help="打包后回归：逐个跑启用的 VS 预设与原生滤镜")
+    _add_common(p_reg)
+    p_reg.add_argument("--stage", nargs="?", const=None,
+                       help="只测这一个 stage（默认从 dist/stage 里按档位包各取最新的一个）")
+    p_reg.add_argument("--pack", action="append", default=[], metavar="NAME",
+                       help="档位包名（可重复），默认 dist/stage 里有 stage 的全部档位")
+    p_reg.add_argument("--gpu", action="store_true",
+                       help="真跑需要 GPU 的条目（默认标 SKIP，CI 无显卡也能跑）")
+    p_reg.add_argument("--only", action="append", default=[], metavar="ID",
+                       help="只跑这些预设/原生条目（可重复）")
+    p_reg.add_argument("--frames", type=int, default=2, help="每个条目渲染的输入帧数")
+    p_reg.add_argument("--timeout", type=int, default=600, help="单条目超时（秒）")
+
     p_pkg = sub.add_parser("package", help="打包归档（默认 7z）")
     _add_common(p_pkg)
     p_pkg.add_argument("--stage", nargs="?", const=None,
@@ -200,6 +214,11 @@ def main(argv: list[str] | None = None) -> int:
             smoke.smoke(Path(args.stage) if args.stage else _stage(args, version))
             return 0
 
+        if args.cmd == "regress":
+            return regress_mod.run(args.pack, Path(args.stage) if args.stage else None,
+                                   version, args.gpu, args.only,
+                                   args.frames, args.timeout)
+
         if args.cmd == "package":
             stage = Path(args.stage) if args.stage else _stage(args, version)
             out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
@@ -231,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             fetch.fetch_all(selected, force=args.force)
             stage = assemble_mod.assemble(version, args.with_ids, args.without_ids)
             smoke.smoke(stage)
+            regress_mod.regress(stage, "base", gpu=False, only=[])
             out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
             archive = package.package_stage(stage, out_dir, version, fmt=args.format)
             verify.check_stage(stage)
@@ -241,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "all":
             stage = assemble_mod.assemble(version, args.with_ids, args.without_ids)
             smoke.smoke(stage)
+            regress_mod.regress(stage, "base", gpu=False, only=[])
             out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
             archive = package.package_stage(stage, out_dir, version, fmt=args.format)
             verify.check_stage(stage)
