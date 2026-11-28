@@ -6,10 +6,11 @@
     python -m build regress               打包后回归：逐个跑启用的 VS 预设与原生滤镜
     python -m build package               打包 zip（含 .sha256）
     python -m build verify                校验 stage / 归档
-    python -m build all                   assemble -> smoke -> package -> verify
-    python -m build ci                    等同 CI：fetch -> assemble -> smoke -> package -> verify
+    python -m build all                   assemble -> smoke -> regress -> verify（不压缩）
+    python -m build ci                    等同 CI：fetch -> assemble -> smoke -> regress -> verify（不压缩）
     python -m build sync                  同步上游 hooke007/mpv_PlayKit 的着色器目录
     python -m build pack                  构建拓展补丁包（默认全部，或 --name）
+    python -m build release               出发布包：装配 + 打全部档位包 + 校验归档
 """
 
 from __future__ import annotations
@@ -167,9 +168,16 @@ def main(argv: list[str] | None = None) -> int:
     _add_common(p_all)
     p_all.add_argument("--out-dir")
 
-    p_ci = sub.add_parser("ci", help="在本地复现 CI 的全流程（fetch 起头）")
+    p_ci = sub.add_parser("ci", help="在本地复现 CI 的全流程（fetch 起头，不压缩）")
     _add_common(p_ci)
-    p_ci.add_argument("--out-dir")
+
+    p_rel = sub.add_parser("release", help="出发布包：装配 + 打全部档位包 + 校验归档")
+    _add_common(p_rel)
+    p_rel.add_argument("--out-dir")
+    p_rel.add_argument("--name", action="append", default=[], metavar="NAME",
+                       help="只打这些档位包（可重复），默认 manifests/packs/ 下全部")
+    p_rel.add_argument("--jobs", type=int, default=0,
+                       help="并行装配的档位包数量，默认自动（不超过 4），1 = 串行")
 
     p_sync = sub.add_parser("sync", help="同步上游着色器目录（portable_config/shaders）")
     p_sync.add_argument("--commit", help="指定上游 commit，默认取上游分支最新")
@@ -245,28 +253,44 @@ def main(argv: list[str] | None = None) -> int:
             return _run_packs(names, version, out_dir, args)
 
         if args.cmd == "ci":
-            # 与 .github/workflows/build.yml 同序：fetch -> assemble -> smoke -> package -> verify
+            # 与 .github/workflows/build.yml 同序：fetch -> assemble -> smoke -> regress -> verify
+            # 压缩只在出发布包（release）时做，日常构建不再生成 7z。
             selected = assemble_mod.select_components(args.with_ids, args.without_ids)
             fetch.fetch_all(selected, force=args.force)
             stage = assemble_mod.assemble(version, args.with_ids, args.without_ids)
             smoke.smoke(stage)
             regress_mod.regress(stage, "base", gpu=False, only=[])
-            out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
-            archive = package.package_stage(stage, out_dir, version, fmt=args.format)
             verify.check_stage(stage)
-            verify.check_archive(archive)
-            common.log(f"CI 复现通过: {archive}")
+            common.log("CI 复现通过（stage 已校验；出包请用 python -m build release）")
             return 0
 
         if args.cmd == "all":
             stage = assemble_mod.assemble(version, args.with_ids, args.without_ids)
             smoke.smoke(stage)
             regress_mod.regress(stage, "base", gpu=False, only=[])
-            out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
-            archive = package.package_stage(stage, out_dir, version, fmt=args.format)
             verify.check_stage(stage)
-            verify.check_archive(archive)
-            common.log(f"全部完成: {archive}")
+            common.log(f"全部完成（stage 已校验；出包请用 python -m build release）: {stage}")
+            return 0
+
+        if args.cmd == "release":
+            selected = assemble_mod.select_components(args.with_ids, args.without_ids)
+            fetch.fetch_all(selected, force=args.force)
+            stage = assemble_mod.assemble(version, args.with_ids, args.without_ids)
+            smoke.smoke(stage)
+            verify.check_stage(stage)
+            names = args.name or common.pack_names()
+            if not names:
+                common.fail("manifests/packs/ 下没有档位包清单")
+            out_dir = Path(args.out_dir) if args.out_dir else common.OUT_DIR
+            code = _run_packs(names, version, out_dir, args)
+            if code:
+                return code
+            archives = sorted(out_dir.glob(f"*-{version}-windows-x64*"))
+            for archive in archives:
+                if archive.suffix in {".7z", ".zip"}:
+                    verify.check_full_pack_archive(archive)
+                    common.log(f"发布资产就绪: {archive}")
+            common.log("release 完成：归档已生成并校验，可以上传了")
             return 0
     except common.BuildError as exc:
         print(f"[build] 失败: {exc}", file=sys.stderr, flush=True)

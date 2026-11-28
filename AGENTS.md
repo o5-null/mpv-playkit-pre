@@ -53,8 +53,9 @@ stage 在打包后**不会被删**：`ci` / `all` / `pack` 结束后 `dist\stage
 
 ```bash
 pip install -r requirements.txt        # 仅构建期需要 PyYAML
-python -m build ci                     # 本地复现 CI：fetch→assemble→smoke→package→verify（合并前门槛）
-python -m build all                    # 跳过 fetch，复用下载缓存
+python -m build ci                     # 本地复现 CI：fetch→assemble→smoke→regress→verify（合并前门槛，不压缩）
+python -m build all                    # 跳过 fetch，复用下载缓存（同样不压缩）
+python -m build release [--jobs 1]      # 出发布包：装配→smoke→verify→逐档位包 7z→校验归档
 python -m build smoke                  # 冒烟：python import / mpv --version / vf=vapoursynth
 python -m build regress                # 打包后回归：逐个起 mpv 跑启用的 VS 预设与原生滤镜（--gpu 真跑）
 python -m build verify --stage         # 校验 stage 结构/禁止项

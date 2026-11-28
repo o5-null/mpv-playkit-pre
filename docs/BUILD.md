@@ -54,11 +54,14 @@ build/pin.py               下载新资产、算哈希、写 lock（--pack 走�
 ## 一次完整构建做了什么
 
 ```text
-python -m build ci          # = fetch + 下面这一串；本地复现 CI 用这个
-python -m build all         # = 跳过 fetch，其余同上
+python -m build ci          # = fetch + 下面这一串；本地复现 CI 用这个（不压缩）
+python -m build all         # = 跳过 fetch，其余同上（不压缩）
+python -m build release     # = 出发布包：装配 + 打全部档位包（7z）+ 校验归档
 ```
 
-```
+压缩只在发布时做：日常构建与 CI 只到 stage 校验，`release`（或 `pack`）才生成 7z。
+
+```text
 python -m build all
   ├─ assemble(version)
   │    ├─ select_components()        规则 + lock 合并，处理 --with/--without
@@ -70,9 +73,12 @@ python -m build all
   │    └─ verify_stage_minimum()     必需项检查（支持 glob）
   ├─ smoke(stage)                    python 侧 import + mpv 侧 lavfi 恒等 vpy
   ├─ regress(stage, "base")          逐条预设/原生滤镜起 mpv（无 GPU 时跳过 GPU 条目）
-  ├─ package.package_stage()         默认 7z（LZMA2 -mx=7），--format zip 时确定性 zip
-  ├─ verify.check_stage()            禁止项：__pycache__ / .pyc / sdk / 7z.exe ...
-  └─ verify.check_archive()          根目录唯一、必需文件、禁止目录
+  └─ verify.check_stage()            禁止项：__pycache__ / .pyc / sdk / 7z.exe ...
+
+python -m build release
+  ├─ 上面的装配 + smoke + check_stage
+  ├─ _run_packs()                    逐档位包装配并压缩（默认 7z -mx=7，--jobs 并行）
+  └─ verify.check_full_pack_archive() 根目录唯一、必需文件、PACK_INFO full=true
 ```
 
 版本号来自 `VERSION` + 提交短哈希（`2026.11.20-9d5954a`），可用 `--version` 覆盖；
@@ -257,11 +263,14 @@ python -m build.pin --id k7sfunc --version 1.9.0+pre.3 \
 
 ```
 python -m build.pin --pack vsdlssg --id engine-framegen --url <url>  # 钉版本
+python -m build release                                           # 出包：装配 + 全部档位包 + 校验
+python -m build release --jobs 1                                  # 串行，便于看单包日志
 python -m build pack --name vsdlssg                               # 只打一个
-python -m build pack                                              # 打全部（默认并行）
-python -m build pack --jobs 1                                     # 串行，便于看单包日志
 python -m build verify --pack --asset ..\dist\<pack>.7z           # 校验产物（7z 或 zip 都收）
 ```
+
+`release` = 装配基础 stage → smoke → 校验 → 逐档位包压缩 → 校验归档；`pack` 只做“压缩已有
+stage”的那一半，调参时更省时间。两者都在压缩阶段才用 7z。
 
 多个档位包默认**并行**（`--jobs`，缺省取 `min(包数, 4)`）：每个包在独立子进程里走
 `assemble → config → 压缩 → 校验`，父进程按 `[包名]` 前缀转发日志。串行时三件套要
@@ -314,11 +323,17 @@ PACK_INFO.json                             包名、组件清单、lock_digest
 
 ## CI
 
+两个工作流分工明确：**日常只验证，压缩与上传只在发 release 时做**。
+
 `.github/workflows/build.yml`：每日定时 / 手动 / PR → fetch → assemble → smoke → verify
-→ 打两个全量档位包并逐个校验 → regress（逐个预设与原生滤镜起 mpv，runner 无显卡所以 GPU 条目跳过）
-→ 上传单个 artifact `mpv-playkit-pre-windows-x64`
-（含 `*-vsdlssg.7z`、`*-vs-aji.7z` 及各自 `.sha256`，14 天）。**故意不发布 release、不推 tag**，产物只走 artifact。
+→ regress（逐个预设与原生滤镜起 mpv，runner 无显卡所以 GPU 条目跳过）。
+**不压缩、不传 artifact、不发 release**，省掉每次十几分钟的 `7z -mx=7`。
 不 push 触发：本地全绿再推，避免每次推送失败都刷一封信。
+
+`.github/workflows/release.yml`：只在手动 Run workflow 时跑 `python -m build release`
+（装配 → 冒烟 → 校验 stage → 逐档位包 7z → 校验归档），随后用 `gh release create`
+建 `pre-<VERSION>-<短提交>`（可用输入 `tag` 覆盖）并上传 `*-vsdlssg.7z`、`*-vs-aji.7z`
+与各自 `.sha256`。需要 `contents: write`。
 
 `.github/workflows/sync-upstream.yml`：每天 UTC 03:00 跑 `python -m build sync`
 （退出码 3 = 上游无更新），有变化就用 bot 身份提交 `chore: 同步上游 shaders`。

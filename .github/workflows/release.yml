@@ -1,0 +1,84 @@
+# 发布工作流：只在手动触发时做 7z 压缩并上传 release 资产。
+#
+# 与 build.yml 的分工：
+#   - build.yml 只装配 + 验证（每次推送/每日都便宜）；
+#   - 这里才跑 `python -m build release`，打全部档位包、校验归档，再用 gh 建 release。
+#
+# 触发：Actions 页面手动 Run workflow，可指定 tag；默认按 VERSION 与当前提交自动生成
+# `pre-<VERSION>-<短提交>`，与本地发布命名一致。
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag（留空按 VERSION + 提交短哈希生成）"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    name: windows-x64
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 准备 Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 安装构建期依赖
+        run: pip install -r requirements.txt
+
+      # 出包用官方 7-Zip（runner 自带），显式加入 PATH 免得换镜像后找不到
+      - name: 确认 7-Zip
+        shell: pwsh
+        run: |
+          $seven = "C:\Program Files\7-Zip\7z.exe"
+          if (-not (Test-Path $seven)) { throw "runner 上没有 7-Zip" }
+          "C:\Program Files\7-Zip" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: 恢复下载缓存
+        uses: actions/cache@v5
+        with:
+          path: .work/downloads
+          key: downloads-${{ runner.os }}-${{ hashFiles('sources.lock.json') }}
+
+      # 装配 -> 冒烟 -> 校验 stage -> 打全部档位包（7z 固实）-> 校验归档
+      - name: 出发布包
+        run: python -m build release --jobs 1
+
+      - name: 计算 tag
+        id: tag
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if (-not $tag) {
+            $version = (Get-Content VERSION -Raw).Trim()
+            $short = (git rev-parse --short HEAD).Trim()
+            $tag = "pre-$version-$short"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: 创建 release 并上传资产
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.tag.outputs.tag }}"
+          gh release create $tag `
+            (Get-ChildItem dist/out/*-windows-x64-*.7z).FullName `
+            (Get-ChildItem dist/out/*.sha256).FullName `
+            --title "mpv-playkit-pre $tag" `
+            --generate-notes

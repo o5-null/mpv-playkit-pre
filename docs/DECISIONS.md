@@ -745,3 +745,15 @@
 - **附带修复**：下载临时文件名带进程号（`<名字>.<pid>.part`），修掉 `build pack` 并行装配时
   两个子进程抢同一个 `.part` 的 `WinError 32`。
 
+## 45. 7z 压缩只在出发布包时执行（2026-11-28）
+
+- **决策**：`build ci` 与 `build all` 不再调用 `package.package_stage()`，只到
+  `verify.check_stage()`；新增 `build release`（装配 → smoke → 校验 stage → 逐档位包压缩 →
+  `verify.check_full_pack_archive`），`build pack` 保留为"只压缩"的调试入口。
+  `.github/workflows/build.yml` 去掉 7z 与 artifact 步骤，新增手动触发的
+  `.github/workflows/release.yml` 跑 `build release` 并用 `gh release create` 上传资产。
+- **原因**：`7z -mx=7` 固实压缩要十几分钟且吃满 CPU，日常每次装配（改一行配置也要重跑
+  CI）都付这个代价不值得；压缩只在发版时才有意义。
+- **边界**：CI 现在没有任何归档产物，出问题只能看日志；要从 CI 拿包必须走 release 工作流。
+  `release` 与 `pack` 都要求 stage 已装配，`release` 会自己装配，`pack` 复用现有 stage。
+
