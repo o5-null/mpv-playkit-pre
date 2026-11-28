@@ -299,6 +299,8 @@ def write_build_info(stage: Path, version: str, selected: list[dict],
             "url": comp.get("url"),
             "sha256": (comp.get("sha256") or "").lower() or None,
         }
+        if comp.get("track"):
+            entry["tracked"] = True
         archive = archives.get(comp["id"])
         entry["size"] = archive.stat().st_size if archive and archive.exists() else None
         local = fetch.local_override(comp)

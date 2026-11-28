@@ -3,18 +3,17 @@
   "platform": "windows-x64",
   "components": {
     "k7sfunc": {
-      "version": "1.9.0+pre.10",
-      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/060962b24853ea9491695a0d348a1eccf4704ea8",
-      "sha256": "de83091faad46442bdda5b2bfbb6de1c7600c2182e1ea2c783f77f1a7c0869ec",
-      "size": 546287,
-      "pinned_at": "2026-11-27T18:28:45Z"
+      "version": "1.9.0+pre.13",
+      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/ee8d107bd0350700171ef53cc9dfd426e1172374",
+      "sha256": "b94ed55d287fac9e7a90000330cd09813856432745f7b4cbb71d40b7725841df",
+      "size": 548431,
+      "pinned_at": "2026-11-28T04:54:59Z"
     },
     "mpv": {
-      "version": "mpv-x86_64-playkit-2026.11.23-2",
-      "url": "https://github.com/o5-null/mpv/releases/download/playkit-2026.11.23-2/mpv-x86_64-playkit-2026.11.23-2.zip",
-      "sha256": "4496d05585cd11a5547b1aef2c2e274b0279ec8742150beedf459e68f66202f4",
-      "size": 78309927,
-      "pinned_at": "2026-11-23T13:03:29Z"
+      "version": "2026.11.28-gc084b26",
+      "url": "https://github.com/o5-null/mpv/releases/download/playkit-nightly/mpv-x86_64-playkit-nightly.zip",
+      "pinned_at": "2026-11-28T05:10:03Z",
+      "track": true
     },
     "python": {
       "version": "3.15.2",

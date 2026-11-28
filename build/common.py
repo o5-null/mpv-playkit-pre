@@ -193,12 +193,13 @@ def components(manifest: dict | None = None, lock: dict | None = None) -> list[d
                 continue
             missing.append(cid)
             continue
-        absent = [f for f in LOCK_FIELDS if not pin.get(f)]
+        required = [f for f in LOCK_FIELDS if f != "sha256" or not pin.get("track")]
+        absent = [f for f in required if not pin.get(f)]
         if absent:
             fail(f"组件 {cid} 的 lock 条目缺少: {', '.join(absent)}")
         comp = dict(rule)
         comp.update(pin)
-        comp["sha256"] = str(comp["sha256"]).lower()
+        comp["sha256"] = str(comp.get("sha256") or "").lower()
         merged.append(comp)
     if missing:
         fail("sources.lock.json 缺少组件: " + ", ".join(missing)
@@ -283,13 +284,14 @@ def pack_components(name: str, lock: dict | None = None) -> list[dict]:
                 continue
             missing.append(key)
             continue
-        absent = [f for f in LOCK_FIELDS if not pin.get(f)]
+        required = [f for f in LOCK_FIELDS if f != "sha256" or not pin.get("track")]
+        absent = [f for f in required if not pin.get(f)]
         if absent:
             fail(f"补丁包组件 {key} 的 lock 条目缺少: {', '.join(absent)}")
         comp = dict(rule)
         comp.update(pin)
         comp["id"] = key
-        comp["sha256"] = str(comp["sha256"]).lower()
+        comp["sha256"] = str(comp.get("sha256") or "").lower()
         merged.append(comp)
     if missing:
         fail("sources.lock.json 缺少补丁包组件: " + ", ".join(missing)

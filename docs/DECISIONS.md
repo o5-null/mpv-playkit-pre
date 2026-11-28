@@ -731,3 +731,17 @@
   可避免显示器上报虚高时整体压暗，SDR 固定 203 nit 参考白，与 BT.2408 的 SDR 参考一致。
 - **边界**：`target-peak` 取值 10–10000（对其 `--list-options` 实测）；`profile-cond` 是 Lua
   表达式，音频/图片没有 `video-params/gamma` 时取到 nil，会落到 `[sdr-peak]`，对无视频播放无影响。
+
+## 44. mpv 改为跟随 playkit-nightly 滚动资产（2026-11-28）
+
+- **决策**：`sources.lock.json` 的 mpv 条目改由 `build.pin --track` 写入 `track: true`，
+  url 固定为 `https://github.com/o5-null/mpv/releases/download/playkit-nightly/mpv-x86_64-playkit-nightly.zip`；
+  `build/fetch.py` 对 track 组件走条件下载（ETag/Last-Modified 存 `_track/<文件名>.meta.json`），
+  不校验锁里的 sha256，`BUILD_INFO` 记本次实际哈希并标 `tracked`。
+- **原因**：用户要求"始终使用 nightly"——上游每天 06:00 UTC 刷新同一个资产，固定 sha256 会
+  在次日让构建直接失败，每次重钉又没法自动化。
+- **边界**：`lock_digest` 不再唯一对应产物；同一构建日两次装配可能拿到不同提交。需要复现时
+  改回固定 sha256 或换成带日期的资产。track 组件缓存与 `_sha256/` 分开，互不影响。
+- **附带修复**：下载临时文件名带进程号（`<名字>.<pid>.part`），修掉 `build pack` 并行装配时
+  两个子进程抢同一个 `.part` 的 `WinError 32`。
+

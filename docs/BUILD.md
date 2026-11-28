@@ -112,6 +112,18 @@ CI 里用 `PLAYKIT_VERSION`。
 - 提交哈希变了目录名就变了，旧 stage 会一直堆着（单个 0.6–1.7 GB），
   需要空间时手工删 `dist\stage\<旧包名>`；`dist\out` 里的历史归档同理。
 
+### 跟随上游的组件（track）
+
+mpv 用 `o5-null/mpv` 的滚动 release `playkit-nightly`（资产名固定，每天 06:00 UTC 刷新），
+锁条目因此写成 `"track": true`（由 `python -m build.pin --track` 写入）：
+
+- 不校验锁里的 `sha256`，每次构建取该 url 的最新内容，缓存放在 `<缓存根>\\_track\\<文件名>`，
+  同目录 `.meta.json` 记 ETag / Last-Modified / 实际 sha256 / size；
+- 下载先落带进程号的 `.part`，内容与上次相同就不替换，并行装配多个档位包不会互相踩；
+- `BUILD_INFO.json` 记的是**本次实际**的 sha256，并标 `tracked: true`；锁里若留有旧值只作参考；
+- 代价是 `lock_digest` 不再唯一对应产物字节，同一天两次构建可能拿到不同提交。
+  发布要能复现时，把该组件改回固定 sha256（或改用带日期/提交号的资产）。
+
 ## 可复现性
 
 - 默认 7z：`-mx=7 -m0=lzma2 -ms=on`（字典与匹配参数由档位自身决定，不再手写

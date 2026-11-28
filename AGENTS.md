@@ -11,7 +11,7 @@
 | `manifests/components.yml` | 组件**规则**（kind / 装到哪 / exclude / paths / license），不含版本号 |
 | `manifests/packs/*.yml` | 档位包的组件清单（`full: true` 为全量包，否则是补丁包）；版本同样进 lock，键是 `<pack>/<id>` |
 | `manifests/config.yml` | **配置清单**：VF 预设表（按键 / vpy / 名称 / 依赖）+ 每个档位包启用哪几个预设 + `native` 原生滤镜段（menu.conf 里的独立块，目前只有 DLSS 帧生成），`build/config.py` 据此生成配置 |
-| `sources.lock.json` | 组件**版本**（version / url / sha256 / size），唯一版本真相 |
+| `sources.lock.json` | 组件**版本**（version / url / sha256 / size），唯一版本真相；`track: true`（mpv 的 nightly）表示跟随上游、不校验 sha256 |
 | `configs/` | 本仓库的包布局文件（`portable.vs`、`vs-plugins.keep`、`configs/packs/` 下的许可与第三方说明） |
 | `portable_config/` | **本地维护**的基准配置（取自 mpv-lazy 最后发版）；只有 `shaders/` 由 `build.sync` 跟随上游整目录替换 |
 | `installer/` | 上游安装脚本，已冻结：不再同步、也不进包（保留只为留档）。例外：补帧滤镜跑分四件套（`mpv-FilterBench.bat` / `mpv-FilterBench.conf` / `mpv_filter_bench.lua` / `mpv_filter_bench_report.ps1`）由 `bench-scripts` 组件打进包的 `installer/` |

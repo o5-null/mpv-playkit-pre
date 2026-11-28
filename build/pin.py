@@ -73,27 +73,37 @@ def _rules(pack: str | None = None) -> dict[str, dict]:
 
 
 def pin(cid: str, url: str, version: str | None, dry_run: bool,
-        pack: str | None = None, local_file: str | None = None) -> int:
+        pack: str | None = None, local_file: str | None = None,
+        track: bool = False) -> int:
     key = f"{pack}/{cid}" if pack and "/" not in cid else cid
     if key not in _rules(pack):
         common.fail(f"清单中没有组件: {key}")
-    digest, size = measure(url, key.replace("/", "__"), local_file)
+    digest, size = "", 0
+    if not track or local_file:
+        digest, size = measure(url, key.replace("/", "__"), local_file)
     version = version or default_version(url)
     print(f"{key}: {version}")
     print(f"  url    {url}")
-    print(f"  sha256 {digest}")
-    print(f"  size   {size}")
+    if track:
+        print("  track  跟随上游（每次构建取最新资产，sha256 以实际下载为准）")
+    if digest:
+        print(f"  sha256 {digest}")
+        print(f"  size   {size}")
     if dry_run:
         common.log("--dry-run：未写入 sources.lock.json")
         return 0
     lock = common.load_lock()
-    lock.setdefault("components", {})[key] = {
+    entry = {
         "version": version,
         "url": url,
-        "sha256": digest,
-        "size": size,
         "pinned_at": _now(),
     }
+    if track:
+        entry["track"] = True
+    if digest:
+        entry["sha256"] = digest
+        entry["size"] = size
+    lock.setdefault("components", {})[key] = entry
     common.save_lock(lock)
     return 0
 
@@ -133,6 +143,8 @@ def list_pins(pack: str | None = None) -> int:
         for cid, _rule in rules.items():
             entry = pins.get(cid) or {}
             version = entry.get("version") or "(未钉住)"
+            if entry.get("track"):
+                version += " (跟随)"
             digest = (entry.get("sha256") or "")[:12]
             print(f"{cid:24} {version:38} {digest:12}  {entry.get('url', '')}")
     return 0
@@ -146,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", help="版本标签（默认取文件名主干）")
     parser.add_argument("--pack", help="拓展补丁包名（manifests/packs/<name>.yml）")
     parser.add_argument("--file", help="用本地文件算哈希（资产尚未上传时用，url 仍写 --url）")
+    parser.add_argument("--track", action="store_true",
+                        help="跟随滚动资产：不校验 sha256，每次构建取该 url 的最新内容")
     parser.add_argument("--dry-run", action="store_true", help="只计算，不写 lock")
     parser.add_argument("--check", action="store_true", help="重新下载并校验 lock 内全部组件")
     parser.add_argument("--list", action="store_true", help="列出当前钉住的版本")
@@ -158,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
             return list_pins(args.pack)
         if not (args.id and args.url):
             parser.error("需要 --id 与 --url，或使用 --check / --list")
-        return pin(args.id, args.url, args.version, args.dry_run, args.pack, args.file)
+        return pin(args.id, args.url, args.version, args.dry_run, args.pack, args.file,
+                   args.track)
     except common.BuildError as exc:
         print(f"[build] 失败: {exc}", file=sys.stderr)
         return 1
