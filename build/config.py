@@ -298,6 +298,14 @@ def render_native(native: dict, entries: list[dict]) -> list[str]:
                     f"{native.get('clear_command') or 'vf clr playkit'}")
     for entry in entries:
         body.append(f"\t{entry['label']}\t{_native_command(entry)}")
+    log = native.get("log")
+    if log:
+        body.append(f"\t{log.get('section') or '日志 (&L)'}")
+        body.append(f"\t\t{log.get('follow_label') or '跟随默认 (&F)'}\t"
+                    f"script-message-to k7f_multi log clear")
+        for item in log.get("entries") or []:
+            body.append(f"\t\t{item['label']}\t"
+                        f"script-message-to k7f_multi log {item['value']}")
     return body
 
 

@@ -144,6 +144,16 @@ native:
         dll: vs-plugins/vvfg.dll
         proxy_dir: vs-plugins/vfg
       gpu: true
+  # 原生滤镜的日志开关：条目由 k7f_multi 在创建/改写 playkit 时注入 log=0/1，
+  # 状态与倍率一起存在 ~~/_cache/k7f_multi.json。
+  log:
+    section: 日志 (&L)
+    follow_label: 跟随默认 (&F)
+    entries:
+      - label: 详细 (&V)
+        value: 1
+      - label: 静默 (&Q)
+        value: 0
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。
