@@ -134,6 +134,16 @@ native:
         proxy_dir: vs-plugins/dlss45
       # 原生滤镜只认 D3D11 硬件帧，回归测试里先切 hwdec 再跑
       gpu: true
+    - id: vfg_native
+      label: VFG 帧生成 (&G)
+      packs: [vsdlssg, vs-aji, dev]
+      vf: playkit
+      target: k7f_multi
+      file: vs-plugins/vvfg.dll
+      params:
+        dll: vs-plugins/vvfg.dll
+        proxy_dir: vs-plugins/vfg
+      gpu: true
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。
