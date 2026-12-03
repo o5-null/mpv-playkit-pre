@@ -146,6 +146,23 @@ native:
         proxy_dir: vs-plugins/dlss45
       # 原生滤镜只认 D3D11 硬件帧，回归测试里先切 hwdec 再跑
       gpu: true
+      # 参数子菜单：只发 script-message 给 k7f_multi，由它把值注入当前 vf 链
+      # （playkit 只在滤镜创建时读这些键，所以改动会重建一次滤镜）。
+      # dlss45 走同一个 desc，cut/dup 对应 vdlssg 的切镜/去重阈值。
+      options:
+        - label: 切镜阈值 (&S)
+          message: cut
+          entries:
+            - {label: 0.06 敏感, value: 0.06}
+            - {label: 0.12 默认, value: 0.12}
+            - {label: 0.20 保守, value: 0.2}
+            - {label: 0.35 很保守, value: 0.35}
+        - label: 去重阈值 (&U)
+          message: dup
+          entries:
+            - {label: 关闭, value: 0}
+            - {label: 0.005 默认, value: 0.005}
+            - {label: 0.01 更省, value: 0.01}
     - id: vfg_native
       label: VFG 帧生成 (&G)
       packs: [vsdlssg, vs-aji, dev]
@@ -156,6 +173,27 @@ native:
         dll: vs-plugins/vvfg.dll
         proxy_dir: vs-plugins/vfg
       gpu: true
+      options:
+        - label: 切镜阈值 (&S)
+          message: cut
+          entries:
+            - {label: 0.06 敏感, value: 0.06}
+            - {label: 0.12 默认, value: 0.12}
+            - {label: 0.20 保守, value: 0.2}
+            - {label: 0.35 很保守, value: 0.35}
+        - label: 去重阈值 (&U)
+          message: dup
+          entries:
+            - {label: 关闭, value: 0}
+            - {label: 0.005 默认, value: 0.005}
+            - {label: 0.01 更省, value: 0.01}
+        # VFG 的模型档位（mode 0/1/2，对应 low/medium/high）；DLSS 侧没有这个键
+        - label: 模型档位 (&T)
+          message: mode
+          entries:
+            - {label: low (0), value: 0}
+            - {label: medium (1) 默认, value: 1}
+            - {label: high (2), value: 2}
   # 原生滤镜的日志开关：条目由 k7f_multi 在创建/改写 playkit 时注入 log=0/1，
   # 状态与倍率一起存在 ~~/_cache/k7f_multi.json。
   log:

@@ -139,6 +139,16 @@ def load(path: Path = CONFIG_PATH) -> dict:
         unknown = sorted(set(entry["packs"]) - set(packs))
         if unknown:
             common.fail(f"原生滤镜 {eid} 引用了不存在的包: {', '.join(unknown)}")
+        for option in entry.get("options") or []:
+            for field in ("label", "message"):
+                if not option.get(field):
+                    common.fail(f"原生滤镜 {eid} 的参数子菜单缺少 {field}: {option}")
+            items = option.get("entries") or []
+            if not items:
+                common.fail(f"原生滤镜 {eid} 的参数子菜单没有条目: {option}")
+            for item in items:
+                if "value" not in item or not item.get("label"):
+                    common.fail(f"原生滤镜 {eid} 的参数条目缺少 value/label: {item}")
 
     # 通用倍数菜单（可选段）：条目只是倍数，命令全部交给 k7f_multi 落盘并套用
     multi = data.get("multi") or {}
@@ -285,10 +295,30 @@ def _native_command(entry: dict) -> str:
     return f"set hwdec d3d11va; script-message-to {target} native {spec}"
 
 
-def render_native(native: dict, entries: list[dict]) -> list[str]:
-    """menu.conf 的原生滤镜区：段标题 + 清空 + 每个条目一行（不再有倍率子菜单）。
+def _native_options(entry: dict) -> list[str]:
+    """原生滤镜条目的参数子菜单（切镜/去重阈值、VFG 档位）。
 
-    条目为空（该包没装引擎）时整段不生成，标记区之间留空。
+    值不拼进 vf 规格，而是发给 k7f_multi：它负责落盘、注入当前滤镜链并重建，
+    这样菜单、状态文件和链路只有一套参数来源；最后一条「跟随默认」走 clear。
+    """
+    body = []
+    target = entry.get("target") or "k7f_multi"
+    for option in entry.get("options") or []:
+        body.append(f"\t\t{option['label']}")
+        for item in option.get("entries") or []:
+            body.append(f"\t\t\t{item['label']}\t"
+                        f"script-message-to {target} {option['message']} {item['value']}")
+        body.append(f"\t\t\t跟随默认 (&F)\t"
+                    f"script-message-to {target} {option['message']} clear")
+    return body
+
+
+def render_native(native: dict, entries: list[dict]) -> list[str]:
+    """menu.conf 的原生滤镜区：段标题 + 清空 + 每个条目一个子菜单。
+
+    带命令的行不能当父菜单（select.lua 会报 `has leading whitespace but no
+    parent menu was defined`），所以条目本身只作分组标题，真正的套用命令放在
+    子菜单里，参数子菜单再挂到同一级。条目为空时整段不生成。
     """
     if not entries:
         return []
@@ -297,7 +327,10 @@ def render_native(native: dict, entries: list[dict]) -> list[str]:
         body.append(f"\t{native['clear_label']}\t"
                     f"{native.get('clear_command') or 'vf clr playkit'}")
     for entry in entries:
-        body.append(f"\t{entry['label']}\t{_native_command(entry)}")
+        body.append(f"\t{entry['label']}")
+        body.append(f"\t\t{entry.get('apply_label') or '套用 (&A)'}\t"
+                    f"{_native_command(entry)}")
+        body.extend(_native_options(entry))
     log = native.get("log")
     if log:
         body.append(f"\t{log.get('section') or '日志 (&L)'}")
