@@ -131,7 +131,7 @@ native:
   section: 原生滤镜 (&P)
   clear_label: 清空 (&C)
   # 清空要一起把解码模式还回去，否则后面的 VS 预设会拿到 D3D11 帧
-  clear_command: vf clr playkit; set hwdec auto-copy
+  clear_command: vf clr ""; set hwdec auto-copy
   entries:
     - id: dlssg_native
       label: DLSS 帧生成 (&D)
@@ -204,6 +204,22 @@ native:
         value: 1
       - label: 静默 (&Q)
         value: 0
+
+# DLSS 超分段：menu.conf 里紧跟原生滤镜区的独立标记区
+# （# >>> playkit-config:sr / # <<< playkit-config:sr），只有启用了 dlssg 预设的包
+# 才生成。直接菜单只放「关闭 / 简单倍率」；目标写法由 vpy 侧按源尺寸折算成绝对
+# 像素，状态存在 ~~/_cache/k7f_multi.json，换片、重启都沿用。
+# sr_order（先超分还是先插帧）与「仅超分」属于参数，在「设置 (&V)」面板里改，
+# 由 k7f_multi 注入当前 DLSS 链（vpypar 面板通过 script-message 转给它）。
+sr:
+  section: DLSS 超分 (&U)
+  follow_label: 关闭 (&F)
+  target: k7f_multi
+  # 超分只有 DLSS 引擎支持；没有 dlssg 预设的包整段不出现
+  preset: dlssg
+  entries:
+    - {label: "1.5× (&1)", value: "1.5x"}
+    - {label: "2× (&2)", value: "2x"}
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。

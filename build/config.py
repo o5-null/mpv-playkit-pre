@@ -45,6 +45,10 @@ NATIVE_END = "# <<< playkit-config:native"
 MULTI_BEGIN = "# >>> playkit-config:multi（由 manifests/config.yml 生成，勿手改）"
 MULTI_END = "# <<< playkit-config:multi"
 
+# DLSS 超分区（menu.conf 里紧跟原生滤镜区；只对有 dlssg 预设的包出现）
+SR_BEGIN = "# >>> playkit-config:sr（由 manifests/config.yml 生成，勿手改）"
+SR_END = "# <<< playkit-config:sr"
+
 # 设置区（menu.conf 里在「工具」与「关于」之间；input_uosc.conf 里紧跟 VS 预设之后）
 VPY_BEGIN = "# >>> playkit-config:vpypar（由 manifests/config.yml 生成，勿手改）"
 VPY_END = "# <<< playkit-config:vpypar"
@@ -168,6 +172,23 @@ def load(path: Path = CONFIG_PATH) -> dict:
         for field in ("section", "target", "key"):
             if not vpypar.get(field):
                 common.fail(f"配置清单的 vpypar 段缺少 {field}: {vpypar}")
+
+    # DLSS 超分（可选段）：直接菜单只有关闭与简单倍率，状态由 k7f_multi 落盘；
+    # sr_order / 仅超分在「设置」参数面板里改。
+    sr = data.get("sr") or {}
+    if sr:
+        for field in ("section", "follow_label", "target"):
+            if not sr.get(field):
+                common.fail(f"配置清单的 sr 段缺少 {field}: {sr}")
+        preset_id = sr.get("preset") or "dlssg"
+        if preset_id not in ids:
+            common.fail(f"配置清单的 sr.preset 指向不存在的预设: {preset_id}")
+        items = sr.get("entries") or []
+        if not items:
+            common.fail("配置清单的 sr.entries 不能为空")
+        for item in items:
+            if not item.get("label") or not item.get("value"):
+                common.fail(f"配置清单的 sr 条目缺少 label/value: {item}")
     return data
 
 
@@ -182,21 +203,26 @@ def pack_config(name: str | None) -> dict:
     entries = [e for e in native.get("entries") or [] if key in e["packs"]]
     multi = data.get("multi") or {}
     vpypar = data.get("vpypar") or {}
+    sr = data.get("sr") or {}
     # 通用倍数与补帧参数都只在"本包启用了会读 user-data 的预设"时才有意义
     # （base 包是 MVTools，不解析 user-data，生成了也只会是点不动的死选项）
     framegen_on = any(
         p.get("multi") for p in data["presets"] if p["id"] in packs[key].get("enable") or []
     )
+    enable = set(packs[key].get("enable") or [])
     return {
         "name": key,
         "presets": data["presets"],
-        "enable": set(packs[key].get("enable") or []),
+        "enable": enable,
         "native": native,
         "native_entries": entries,
         "multi": multi,
         "multi_on": bool(multi) and framegen_on,
         "vpypar": vpypar,
         "vpypar_on": bool(vpypar) and framegen_on,
+        "sr": sr,
+        # 超分只能用 DLSS：只有本包启用了 sr.preset（默认 dlssg）才生成这一段
+        "sr_on": bool(sr) and (sr.get("preset") or "dlssg") in enable,
     }
 
 
@@ -362,6 +388,23 @@ def render_multi(multi: dict, enabled: bool) -> list[str]:
     return body
 
 
+def render_sr(sr: dict, enabled: bool) -> list[str]:
+    """menu.conf 的 DLSS 超分区：关闭 + 简单倍率。
+
+    只发消息给 k7f_multi：目标写法（1.5x/2x）由 vpy 侧按源尺寸折算，状态落盘；
+    sr_order 与「仅超分」属于参数，放在「设置」参数面板里改。
+    """
+    if not enabled:
+        return []
+    target = sr["target"]
+    body = [sr["section"],
+            f"\t{sr['follow_label']}\tscript-message-to {target} sr clear"]
+    for item in sr["entries"]:
+        body.append(f"\t{item['label']}\t"
+                    f"script-message-to {target} sr {item['value']}")
+    return body
+
+
 def render_vpypar_input(vpypar: dict, enabled: bool) -> list[str]:
     """input_uosc.conf 的补帧参数快捷键：只发消息，具体参数在 OSD 面板里改。"""
     if not enabled:
@@ -456,6 +499,8 @@ def apply(stage: Path, pack: str | None = None) -> None:
                  BEGIN + MENU_HIDDEN, END + MENU_HIDDEN)
     splice_block(menu, render_native(cfg["native"], cfg["native_entries"]),
                  NATIVE_BEGIN + MENU_HIDDEN, NATIVE_END + MENU_HIDDEN)
+    splice_block(menu, render_sr(cfg["sr"], cfg["sr_on"]),
+                 SR_BEGIN + MENU_HIDDEN, SR_END + MENU_HIDDEN)
     splice_block(menu, render_multi(cfg["multi"], cfg["multi_on"]),
                  MULTI_BEGIN + MENU_HIDDEN, MULTI_END + MENU_HIDDEN)
     splice_block(menu, render_vpypar_menu(cfg["vpypar"], cfg["vpypar_on"]),
@@ -478,6 +523,7 @@ def check(stage: Path, pack: str | None = None) -> None:
         (INPUT_NAME, VPY_BEGIN, VPY_END),
         (MENU_NAME, BEGIN + MENU_HIDDEN, END + MENU_HIDDEN),
         (MENU_NAME, NATIVE_BEGIN + MENU_HIDDEN, NATIVE_END + MENU_HIDDEN),
+        (MENU_NAME, SR_BEGIN + MENU_HIDDEN, SR_END + MENU_HIDDEN),
         (MENU_NAME, MULTI_BEGIN + MENU_HIDDEN, MULTI_END + MENU_HIDDEN),
         (MENU_NAME, VPY_BEGIN + MENU_HIDDEN, VPY_END + MENU_HIDDEN),
     ):
@@ -515,6 +561,19 @@ def check(stage: Path, pack: str | None = None) -> None:
             common.fail(f"pack={cfg['name']} 缺少通用倍数段: {multi['section']}")
         if not cfg["multi_on"] and multi["section"] in menu_text:
             common.fail(f"pack={cfg['name']} 不该出现通用倍数段（没有会读 user-data 的预设）")
+
+    # DLSS 超分段：只有启用了 dlssg 预设的包才出现
+    sr = cfg["sr"]
+    if sr:
+        if cfg["sr_on"] and sr["section"] not in menu_text:
+            common.fail(f"pack={cfg['name']} 缺少 DLSS 超分段: {sr['section']}")
+        if not cfg["sr_on"] and sr["section"] in menu_text:
+            common.fail(f"pack={cfg['name']} 不该出现 DLSS 超分段（没有 DLSS 预设）")
+        if cfg["sr_on"]:
+            for item in sr["entries"]:
+                command = f"script-message-to {sr['target']} sr {item['value']}"
+                if command not in menu_text:
+                    common.fail(f"pack={cfg['name']} 的 DLSS 超分条目没有生成: {item['label']}")
 
     # 补帧参数面板同理；快捷键与菜单入口要一起出现，否则菜单里点开也没法按键打开
     vpypar = cfg["vpypar"]
