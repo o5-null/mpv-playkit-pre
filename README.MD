@@ -14,7 +14,7 @@ Windows x64 便携版 mpv **预览包**：配置来自 [hooke007/mpv_PlayKit](ht
 | 路径 | 说明 | 来源 |
 | --- | --- | --- |
 | `mpv.exe` / `mpv.com` + 依赖 DLL | 播放器本体（动态链接，DLL 随包平铺；含 `vf_playkit`） | [o5-null/mpv](https://github.com/o5-null/mpv) release |
-| `vs-plugins/vdlssg.dll` 等四个 DLL | 帧生成插件（DLSS-G / XeSS-FG / VFG / FSR4），引擎在 vsdlssg 档 | [o5-null/vs-framegen](https://github.com/o5-null/vs-framegen) |
+| `vs-plugins/vdlssg.dll` 等六个 DLL | 帧生成插件（DLSS-G / XeSS-FG / VFG / FSR4 / ANR，ANR 含 D3D12 与 Vulkan 两个后端），引擎在档位包 | [o5-null/vs-framegen](https://github.com/o5-null/vs-framegen) |
 | `yt-dlp.exe` | 在线播放后备（mpv 的 ytdl_hook 自动调用） | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) |
 | `python.exe`、`Lib/`、`python3*.dll` | 官方嵌入式 CPython 3.15 | [python.org](https://www.python.org/downloads/windows/) |
 | `vsscript.dll`、`libvapoursynth*.dll`、`Lib/site-packages/vapoursynth/` | 官方 VapourSynth R82 | [PyPI vapoursynth](https://pypi.org/project/VapourSynth/) |
@@ -40,8 +40,8 @@ Windows x64 便携版 mpv **预览包**：配置来自 [hooke007/mpv_PlayKit](ht
 
 | 包 | 内容 | 体积 | 需要的硬件 |
 | --- | --- | --- | --- |
-| `...-windows-x64-vsdlssg.7z`（**默认档**） | 完整播放器 + 四个帧生成插件 DLL + DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / FSR-FG 四套引擎运行时（含 sm86 解锁） | ~338 MB | NVIDIA RTX（帧生成建议 20/30 系以上） |
-| `...-windows-x64-vs-aji.7z`（**完整版**） | 完整播放器 + 四个帧生成插件 DLL 与四套引擎运行时（即 vsdlssg 档的全部内容）+ aji（AnimeJaNai libaji）插件：RIFE 补帧 / 2× 超分 / 时序处理 / 三层叠加，包内自带 TensorRT / TensorRT-RTX 运行库与 8 个超分 / 时序模型 | ~510 MB | NVIDIA RTX（aji 建议 20/30 系以上） |
+| `...-windows-x64-vsdlssg.7z`（**默认档**） | 完整播放器 + 六个帧生成插件 DLL + DLSS-G 4.5 / XeSS-FG / VFG / FSR4 / ANR 五套引擎运行时（含 sm86 解锁） | ~399 MB | NVIDIA RTX（帧生成建议 20/30 系以上） |
+| `...-windows-x64-vs-aji.7z`（**完整版**） | 完整播放器 + 六个帧生成插件 DLL 与五套引擎运行时（即 vsdlssg 档的全部内容）+ aji（AnimeJaNai libaji）插件：RIFE 补帧 / 2× 超分 / 时序处理 / 三层叠加，包内自带 TensorRT / TensorRT-RTX 运行库与 8 个超分 / 时序模型 | ~498 MB | NVIDIA RTX（aji 建议 20/30 系以上） |
 
 > 包是 `7z`（最高压缩率 LZMA2），需要 [7-Zip](https://www.7-zip.org/) 或兼容工具解压；
 > 解压后是 `mpv-playkit-pre-<版本>-windows-x64/` 这一个目录。
@@ -49,7 +49,7 @@ Windows x64 便携版 mpv **预览包**：配置来自 [hooke007/mpv_PlayKit](ht
 - 两个包结构一致（`mpv.exe` + `portable_config/` + `Lib/` + `vs-plugins/` + `BUILD_INFO.json`），
   `vs-aji` 在 `vsdlssg` 的基础上多出 `vs-plugins/aji/` 与插件目录里的 `vsaji.dll`；
   `PACK_INFO.json` 记录了档位名与组件清单。
-- 四个帧生成插件 DLL 在所有档位里都有（约 0.6 MB，落在 `vs-plugins/`，脚本首次使用时
+- 六个帧生成插件 DLL 在所有档位里都有（约 1.0 MB，落在 `vs-plugins/`，脚本首次使用时
   `LoadPlugin`）。
 - `vs-aji` 自带 aji 运行时（`aji.dll` / `aji_trt.dll` / `aji_trtrtx.dll` + TensorRT 与
   TensorRT-RTX 运行库）和 8 个模型：RIFE 4.14、4 个 AnimeJaNai 超分、3 个 temporalfix，
