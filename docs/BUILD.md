@@ -158,7 +158,7 @@ presets:
   - id: dlssg            # 清单内唯一
     key: "*"             # input_uosc.conf 的按键
     vpy: vs/MEMC_DLSSG_NV.vpy
-    label: 预设 补帧 Dlss (DLC-vsNV)   # input 的 #! 提示与 menu 的条目名
+    label: 预设 补帧 DLSS-G 2-6× (DLC-vsFG)   # input 的 #! 提示与 menu 的条目名
     requires: vsdlssg 引擎 vdlssg       # 写进"本包未启用"的说明
 packs:
   base:                      # 中间基础 stage 的配置（不带 --pack 时用）

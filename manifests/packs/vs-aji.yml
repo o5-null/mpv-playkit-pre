@@ -10,7 +10,7 @@
 # 插件（vsaji.dll）、libaji（aji.dll）、TensorRT / TensorRT-RTX 运行库、conf 与
 # 8 个超分 / 时序模型都在同一个包里，运行时不需要额外装 Python 包。
 #
-# 启用 aji 的四个叠层预设（见 manifests/config.yml 的 packs.vs-aji）：
+# 启用 aji 的四个叠加预设（见 manifests/config.yml 的 packs.vs-aji）：
 #   aji_rife / aji_upscale / aji_tfix / aji_stack，全部走 vs/MIX_AJI.vpy，
 #   模型、后端、阈值、显卡等全局项由「设置 (&V)」面板（k7f_vpypar.lua）统一切换。
 #

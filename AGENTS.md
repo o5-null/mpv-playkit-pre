@@ -115,4 +115,6 @@ python -m build.pin --pack <pack> --id <id> --url <url>   # 拓展包组件的 p
 ## 约定
 
 - 文档、注释、提交信息用中文；提交信息按 `type(scope): 摘要`（如 `fix(package): …`）。
+- 用户可见文案（菜单、按键提示、OSD、文档）先读根目录 `..\AGENT.md` 的「文案与术语（全局）」：
+  只在 `manifests/config.yml` 改 label，再用 `build/config.py` 重建标记区，不手改生成物。
 - 改设计前先读 `docs/DECISIONS.md`，新决策追加条目并写清"原因/代价"，不要改写既有理由。

@@ -17,6 +17,9 @@ schema: 1
 
 # 预设表：顺序即生成顺序。key 不可重复；同一个 vpy 可以出现在多个预设里
 # （例如"只补帧"与"补帧+超分+时序"共用 MEMC_RIFE_AJI.vpy），但同一组 vpys 只出现一次。
+# label 写法固定为 `预设 <层> <引擎> <倍率>[ (渠道)]`：外置引擎包才写渠道后缀，
+# vs-framegen 五引擎写 (DLC-vsFG)、vsaji 叠加写 (AJI)，内置 MVTools 不写。显示名与
+# 代码标识的对照规则见根 AGENT.md「文案与术语（全局）」：渠道名只有一个，不要写部署状态。
 # requires 只用于解释"为什么这个包没启用"，会写进被注释掉的行里。
 presets:
   - id: mvt_lq
@@ -25,12 +28,12 @@ presets:
     label: 预设 补帧 MVTools_快速
     requires: mvtools
 
-  # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr）
+  # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr / vanrvk）
   # 由 manifests/packs/vsdlssg.yml 装进 vs-plugins/，其他包不可用。
   - id: dlssg
     key: "*"
     vpy: vs/MEMC_DLSSG_NV.vpy
-    label: 预设 补帧 Dlss 2-6x (DLC-vsFG)
+    label: 预设 补帧 DLSS-G 2-6× (DLC-vsFG)
     requires: vsdlssg 引擎 vdlssg
     multi: true
     gpu: true
@@ -54,24 +57,26 @@ presets:
   - id: fsr4
     key: "_"
     vpy: vs/MEMC_FSR4.vpy
-    label: 预设 补帧 FSR4 (DLC-vsFG)
+    label: 预设 补帧 FSR4 2× (DLC-vsFG)
     requires: vsdlssg 引擎 vfsr4
     multi: true
     gpu: true
 
-  # ANR（Apex Neural Rendering）：插件 vanr.dll 由 vs-framegen 构建发行（0.2.2 尚未
-  # 包含，需下一版发行或本地构建），引擎包按许可由用户自备（放到 vs-plugins\anr\，
-  # nr_fg.ini 在该目录）。没有引擎包时预设会在控制台报
+  # ANR（Apex Neural Rendering）：vs-framegen 0.3.0 起 vanr.dll / vanrvk.dll 随 release
+  # 分发，引擎包放在 vs-plugins\anr\（nr_fg.ini 必须在该目录）。上游引擎包不带
+  # LICENSE/NOTICE，再分发要自行确认授权。没有引擎包时预设会在控制台报
   # vanr: no Apex Neural Rendering provider，属于缺件降级而不是崩溃。
+  # 标签与其它五个引擎渠道一致写 (DLC-vsFG)：引擎包是否随包是部署事实（见 requires），
+  # 不是渠道名；规则见根 AGENT.md「文案与术语（全局）」。
   - id: anr
     key: "["
     vpy: vs/MEMC_ANR.vpy
-    label: 预设 补帧 ANR 2-6× (自备引擎)
+    label: 预设 补帧 ANR 2-6× (DLC-vsFG)
     requires: ANR 引擎包（vs-plugins\anr）
     multi: true
     gpu: true
 
-  # 下面四个是 aji（AnimeJaNai libaji）的叠层，全部走同一个脚本 vs/MIX_AJI.vpy：
+  # 下面四个是 aji（AnimeJaNai libaji）的叠加，全部走同一个脚本 vs/MIX_AJI.vpy：
   # mpv 一条 vf 链只允许一个 vapoursynth 实例，插帧/超分/时序只能在同一个 vpy 里串联。
   # 预设本身不写滤镜，而是把「层与补帧引擎」交给「设置 (&V)」面板（k7f_vpypar.lua），
   # 由它写进 user-data 并重建那一条条目 —— 模型、后端、阈值、显卡、日志都是全局项，
@@ -84,7 +89,7 @@ presets:
     panel_set:
       - stages f
       - framegen vaji
-    label: 预设 补帧 RIFE (Aji 2-6×)
+    label: 预设 补帧 RIFE-AJI 2-6×
     requires: vsaji 运行时
     multi: true
     gpu: true
@@ -94,7 +99,7 @@ presets:
     vpy: vs/MIX_AJI.vpy
     panel_set:
       - stages u
-    label: 预设 超分 Aji 2×
+    label: 预设 超分 AJI 2×
     requires: vsaji 运行时
     gpu: true
 
@@ -103,7 +108,7 @@ presets:
     vpy: vs/MIX_AJI.vpy
     panel_set:
       - stages t
-    label: 预设 时序 Aji
+    label: 预设 时序 AJI
     requires: vsaji 运行时
     gpu: true
 
@@ -113,7 +118,7 @@ presets:
     panel_set:
       - stages fut
       - framegen vaji
-    label: 预设 叠加 补帧+超分+时序 (Aji)
+    label: 预设 叠加 补帧+超分+时序 (AJI)
     requires: vsaji 运行时
     multi: true
     gpu: true
@@ -134,7 +139,7 @@ native:
   clear_command: vf clr ""; set hwdec auto-copy
   entries:
     - id: dlssg_native
-      label: DLSS 帧生成 (&D)
+      label: DLSS-G 帧生成 (&D)
       packs: [vsdlssg, vs-aji, dev]
       vf: playkit
       # 套用时把规格发给它，由它注入当前倍数（省略则默认 k7f_multi）
@@ -237,7 +242,7 @@ multi:
 # （# >>> playkit-config:vpypar / # <<< playkit-config:vpypar），
 # input_uosc.conf 里紧跟 VS 预设（那个按键打开同一个面板）。
 # 面板由 k7f_vpypar.lua 用 input.select 画：它按当前 vf 链里的补帧脚本自动切换参数表
-# （DLSSG / XeSS-FG / VFG / FSR4 各一份），改动写进 vf 的 user-data 后重建滤镜；
+# （DLSS-G / XeSS-FG / VFG / FSR4 / ANR 各一份），改动写进 vf 的 user-data 后重建滤镜；
 # 参数存在 ~~/_cache/k7f_vpypar.json，重启后沿用。
 # 与 multi 一样，只在"本包启用了会读 user-data 的预设"时生成。
 vpypar:
