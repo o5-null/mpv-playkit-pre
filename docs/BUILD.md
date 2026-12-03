@@ -84,6 +84,48 @@ python -m build release
 版本号来自 `VERSION` + 提交短哈希（`2026.11.20-9d5954a`），可用 `--version` 覆盖；
 CI 里用 `PLAYKIT_VERSION`。
 
+## 本地测试构建（`build_dev.py`，`d` 动作）
+
+改完 `k7sfunc` / 配置却不想 commit+push 再等 CI 时用这个：
+
+```bat
+mpv-playkit-build.bat dev vsdlssg --no-archive
+mpv-playkit-build.bat dev vsdlssg --local k7sfunc        :: 默认就是它
+mpv-playkit-build.bat dev vsdlssg --local all            :: 所有能读工作区的组件
+mpv-playkit-build.bat dev all --local none --no-mpv      :: 全走 lock，不碰网络外的 mpv
+mpv-playkit-build.bat dev vsdlssg --no-local-dlls        :: 不重编插件 DLL，只用现有产物
+uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
+```
+
+`--local`（可重复、可逗号分隔）决定哪些组件改读工作区源码，默认 `k7sfunc`；
+`all` = 清单里所有 `git-tree` / `walk` 组件，`none` = 全部走 lock。
+
+- **代码从工作区来**：`local_ids` 里的组件跳过下载，`git-tree` 走
+  `assemble.install_git_tree(archive=None)` → `_install_local_paths()`，按清单
+  `source` 指向的本地仓库（k7sfunc 是 `..\k7sfunc`）复制同一份 `paths`；
+  `walk` 组件按 `{path, target}` 的 glob 展开。其余组件照 lock 走缓存。
+  `BUILD_INFO.json` 里这些组件记 `version: "local"` + `local_workspace: true`，
+  不会被误当成发布版本。
+- **mpv 强制重编**：每次 dev 都跑 `build-mpv.sh`（`meson setup --reconfigure` + `ninja`
+  增量，没改动时几秒），不再按 `dist\.mpv-local-revision` 戳记或 zip 注释里的版本串
+  跳过——`git describe --dirty` 在同一份 dirty 状态下不会变，靠它判断会把反复改动的
+  `mpv-src` 当成已编。成功后 `package_windows.py` 出
+  `dist\mpv-x86_64-playkit-local.zip` 并通过 `PLAYKIT_MPV_ARCHIVE` 交给装配，
+  **不改 lock**（lock 的 sha256 只代表已发布资产）。编译失败直接中止；`--no-mpv`
+  才退回下载缓存里的 mpv。
+- **插件 DLL 强制重编**：`vs-dlssg\src\build.bat`（vdlssg / vxessfg / vvfg / vfsr4）
+  和 `vsaji\scripts\build-plugin.ps1`（`out\vsaji.dll`）在装配前先就地重编，编完覆盖
+  stage 里 `vs-plugins\` 与 `vs-plugins\aji\` / `vapoursynth\plugins\` 的上游版本；
+  仓库不存在才跳过，仓库在而编译失败一律中止。`--no-local-dlls` 跳过这一步。
+- **产物直接铺到 `dev\mpv`**：装配先落在 `.work\dev-stage\<包名>\`，校验通过后按
+  stage 内容整体镜像覆盖工作区根下的 `dev\mpv`（默认路径，`--player DIR` 可换，
+  `--no-player` 不碰播放器），镜像完删掉暂存目录（`--keep-stage` 保留）。
+  `dev\mpv` 就是本机播放器，构建结束直接跑里面的 `mpv.exe`；镜像前会探测
+  `mpv.exe` / `python.exe` 是否被占用，正在播就先关掉。
+  另外每个档位仍会出 `dev\<包名>.zip`（`--no-archive` 跳过），
+  `dev\<包名>.dev.json` 记录 `player` / `local_workspace` / `mpv` / `archive` / `built_at`。
+  给了多个档位包时，`dev\mpv` 只会留下最后一个（其余只出 zip）。整目录可随时删（已在 `.gitignore` 里）。
+
 ## 出包格式
 
 默认出 `.7z`（LZMA2、`-mx=7`，体积约为 zip 的一半），体积比九档大约多 3~5%，

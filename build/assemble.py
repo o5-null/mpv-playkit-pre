@@ -16,6 +16,7 @@ stage 最终布局（相对包根）：
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -154,7 +155,11 @@ def install_file(stage: Path, comp: dict, archive: Path) -> None:
     common.log(f"{comp['id']}: -> {target}")
 
 
-def install_git_tree(stage: Path, comp: dict, archive: Path) -> None:
+def install_git_tree(stage: Path, comp: dict, archive: Path | None) -> None:
+    if archive is None:
+        # build dev：不下载 tarball，直接复制本仓库工作区里的当前代码
+        _install_local_paths(stage, comp, common.ROOT, comp["paths"])
+        return
     tmp = common.make_temp_dir(f"{comp['id']}-")
     try:
         common.extract(archive, tmp, "tar")
@@ -177,6 +182,55 @@ def install_git_tree(stage: Path, comp: dict, archive: Path) -> None:
         common.remove_tree(tmp)
 
 
+def _install_local_paths(stage: Path, comp: dict, base: Path,
+                         items: list[dict]) -> None:
+    """从本地工作区按 {source, target} 复制；目录剔除 __pycache__。
+
+    source 相对 base（本仓库根）；若本仓库里没有，再看清单的 source 字段
+    （如 k7sfunc 的 ``..\\k7sfunc``），都没有就报错指明缺哪条路径。
+    """
+    alt = None
+    if comp.get("source"):
+        alt = (common.ROOT / comp["source"]).resolve()
+    for item in items:
+        src = base / item["source"]
+        if not src.exists() and alt is not None:
+            src = alt / item["source"]
+        if not src.exists():
+            common.fail(f"{comp['id']}: 本地工作区缺少 {item['source']}"
+                        f"（找过 {base}" + (f" 与 {alt}" if alt else "") + "）")
+        target = stage / item["target"]
+        if src.is_dir():
+            common.copy_tree(src, target, ignore=["__pycache__", "*.pyc"])
+        else:
+            common.copy_file(src, target)
+    common.log(f"{comp['id']}: 本地工作区复制 {len(items)} 条路径")
+
+
+def install_walk(stage: Path, comp: dict, archive: Path | None) -> None:
+    """邻近仓库的工作区代码（只给 build dev 用）。
+
+    comp["source"] 相对本仓库根，指向另一个仓库；paths 里每项只有
+    {path, target}，path 是相对该仓库根的 glob，命中多个也全拷。
+    """
+    base = (common.ROOT / comp["source"]).resolve()
+    if not base.is_dir():
+        common.fail(f"{comp['id']}: 找不到上游仓库 {base}")
+    found = 0
+    for item in comp["paths"]:
+        hits = sorted(base.glob(item["path"]))
+        if not hits:
+            common.fail(f"{comp['id']}: {base} 下没有 {item['path']}")
+        for hit in hits:
+            target = stage / item["target"]
+            if hit.is_dir():
+                common.copy_tree(hit, target, ignore=["__pycache__", "*.pyc"])
+            else:
+                common.copy_file(hit, target)
+            found += 1
+    common.log(f"{comp['id']}: 本地工作区复制 {found} 条路径（{base}）")
+
+
 def install_repo_files(stage: Path, comp: dict, archive: Path | None) -> None:
     """仓库内文件直接落地（无下载、无版本）。"""
     count = 0
@@ -196,7 +250,44 @@ INSTALLERS = {
     "file": install_file,
     "git-tree": install_git_tree,
     "repo-files": install_repo_files,
+    "walk": install_walk,
 }
+
+
+# ---------------------------------------------------------------- 桥版 DLL 覆盖
+
+# 上游 vs-framegen 发行包里的 vvfg/vdlssg 是 VS-only 插件，只导出
+# VapourSynthPluginInit2；mpv 的 playkit 滤镜要的是 vs-dlssg 编出来的同一份
+# DLL（额外导出 vdlssg_bridge_*）。本地有 vs-dlssg 构建产物时用它覆盖，
+# 否则打出来的包里 vf_playkit 会直接报 "does not export the bridge ABI"。
+BRIDGE_DLLS = ("vvfg.dll", "vdlssg.dll")
+BRIDGE_EXPORT_TOKEN = b"vdlssg_bridge_query"
+
+
+def overlay_bridge_dlls(stage: Path) -> None:
+    """用本机 vs-dlssg 的桥版 DLL 覆盖 vs-plugins 里的 VS-only 版本。
+
+    源目录默认是 <工作区>/vs-dlssg/bin，可用 PLAYKIT_BRIDGE_DIR 覆盖；
+    找不到时只警告（CI 上没有这个仓库），不会让打包失败。
+    """
+    raw = os.environ.get("PLAYKIT_BRIDGE_DIR")
+    src_dir = Path(raw) if raw else common.ROOT.parent / "vs-dlssg" / "bin"
+    if not src_dir.is_dir():
+        common.log(f"[bridge] 跳过桥版 DLL：{src_dir} 不存在"
+                   "（包里的 vvfg/vdlssg 将是上游 VS-only 版本，原生滤镜不可用）")
+        return
+    for name in BRIDGE_DLLS:
+        src = src_dir / name
+        if not src.is_file():
+            common.log(f"[bridge] 警告：{src} 不存在，保留包里的 {name}")
+            continue
+        if BRIDGE_EXPORT_TOKEN not in src.read_bytes():
+            common.fail(f"[bridge] {src} 不含 vdlssg_bridge_* 导出，不是桥版 DLL；"
+                        "先跑 vs-dlssg/src/build.bat 再打包")
+        target = stage / "vs-plugins" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        common.copy_file(src, target)
+        common.log(f"[bridge] {name} <- {src} ({src.stat().st_size} B)")
 
 
 # ---------------------------------------------------------------- 后处理
@@ -284,11 +375,13 @@ def copy_licenses(stage: Path, selected: list[dict]) -> None:
 
 
 def write_build_info(stage: Path, version: str, selected: list[dict],
-                     archives: dict[str, Path | None]) -> None:
+                     archives: dict[str, Path | None],
+                     local_ids: list[str] | None = None) -> None:
     upstream = {}
     upstream_file = common.ROOT / "upstream.json"
     if upstream_file.exists():
         upstream = json.loads(upstream_file.read_text(encoding="utf-8"))
+    local_ids = local_ids or []
     components = []
     for comp in selected:
         entry = {
@@ -303,6 +396,10 @@ def write_build_info(stage: Path, version: str, selected: list[dict],
             entry["tracked"] = True
         archive = archives.get(comp["id"])
         entry["size"] = archive.stat().st_size if archive and archive.exists() else None
+        if comp["id"] in local_ids:
+            # build dev：这一块来自本地工作区，不是锁里的那个提交
+            entry["version"] = "local"
+            entry["local_workspace"] = True
         local = fetch.local_override(comp)
         if local is not None and archive and Path(archive).resolve() == local.resolve():
             # 本地覆盖的资产没有经过锁校验，记真实哈希并保留锁里的值供对照
@@ -323,6 +420,9 @@ def write_build_info(stage: Path, version: str, selected: list[dict],
         "upstream": upstream,
         "components": components,
     }
+    if local_ids:
+        info["local_workspace"] = list(local_ids)
+        info["note"] = "本地测试构建（build dev）：这些组件取自工作区，不是锁里的提交"
     (stage / "BUILD_INFO.json").write_text(
         json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     common.log("已写入 BUILD_INFO.json")
@@ -346,11 +446,13 @@ def verify_stage_minimum(stage: Path) -> None:
 def assemble(version: str, with_ids: list[str] | None = None,
              without_ids: list[str] | None = None,
              stage: Path | None = None,
-             pack: str | None = None) -> Path:
+             pack: str | None = None,
+             local_ids: list[str] | None = None) -> Path:
     selected = select_components(with_ids, without_ids)
+    local_ids = list(local_ids or [])
     common.log(f"装配 {common.PROJECT_NAME} {version}，组件: "
                + ", ".join(f"{c['id']}={c.get('version') or 'repo'}" for c in selected))
-    archives = fetch.fetch_all(selected)
+    archives = fetch.fetch_all(selected, local_ids=local_ids)
 
     # stage 可指定：全量档包（pack 的 full: true）把基础包装进自己的 stage，
     # 避免先装一份基础包再整目录复制一遍。
@@ -363,9 +465,15 @@ def assemble(version: str, with_ids: list[str] | None = None,
     for comp in selected:
         run_post_steps(stage, comp)
 
+    # 引擎 DLL 在上游包里是 VS-only 版本；有本地构建就换成带桥导出的那份，
+    # 否则 vs-plugins 里的 vvfg/vdlssg 会让 vf_playkit 直接失败。
+    overlay_bridge_dlls(stage)
+
     copy_configuration(stage, pack)
     copy_licenses(stage, selected)
-    write_build_info(stage, version, selected, archives)
+    write_build_info(stage, version, selected, archives, local_ids=local_ids)
+    if local_ids:
+        common.log("本地工作区组件: " + ", ".join(local_ids))
     verify_stage_minimum(stage)
 
     size = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file())

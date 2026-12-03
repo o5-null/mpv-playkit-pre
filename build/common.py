@@ -63,6 +63,7 @@ EXTRACT_DIR = WORK_DIR / "extract"
 DIST_DIR = ROOT / "dist"
 STAGE_ROOT = DIST_DIR / "stage"          # 中间 stage 体积大，留在仓库内
 OUT_DIR = SHARED_DIST_DIR or (DIST_DIR / "out")   # 交付归档统一输出到共享 dist
+DEV_DIR = ROOT / "dev"                  # 本地测试构建（build dev）的产物，随时可删
 
 # 归档内所有时间戳/权限归一化到该时间，保证可复现
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)
@@ -107,7 +108,7 @@ def fail(message: str) -> None:
 
 # ---------------------------------------------------------------- manifest
 
-KINDS = {"mpv-7z", "archive", "whl", "file", "git-tree", "repo-files"}
+KINDS = {"mpv-7z", "archive", "whl", "file", "git-tree", "repo-files", "walk"}
 # mpv-7z     : 从 7z 中按 members 取文件，放到包根
 # archive    : 解压后按 exclude 过滤整棵树复制到包根（官方 Python embed）
 # whl        : 解压到 Lib/site-packages/（官方 VapourSynth wheel）
@@ -131,6 +132,8 @@ def _check_component(comp: dict, source: str) -> None:
         fail(f"{source}: 组件 {cid} (kind=file) 缺少 target")
     if comp["kind"] == "git-tree" and not comp.get("paths"):
         fail(f"{source}: 组件 {cid} (kind=git-tree) 缺少 paths 映射")
+    if comp["kind"] == "walk" and not comp.get("paths"):
+        fail(f"{source}: 组件 {cid} (kind=walk) 缺少 paths 映射")
     if comp["kind"] == "repo-files":
         files = comp.get("files")
         if not files:

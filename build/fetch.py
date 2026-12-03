@@ -158,7 +158,17 @@ def _download_tracked(url: str, dest: Path, timeout: int = 300) -> bool:
                 common.log(f"上游未变化: {dest.name}")
                 return False
             raise
+        except (urllib.error.URLError, OSError) as exc:
+            # 只在"本地已有可用的滚动缓存"时容忍网络失败：track 资产本来就允许
+            # 用上次那份（lock 里的 sha256 只是参考）。否则照旧抛错。
+            if dest.exists() and dest.stat().st_size > 0:
+                common.log(f"上游检查失败（{exc}），沿用本地缓存: {dest.name}")
+                return False
+            raise
         if part.stat().st_size == 0:
+            if dest.exists() and dest.stat().st_size > 0:
+                common.log(f"上游返回空内容，沿用本地缓存: {dest.name}")
+                return False
             raise IOError("下载内容为空")
         actual = common.sha256_file(part)
         if dest.exists() and meta.get("sha256") == actual:
@@ -271,10 +281,20 @@ def fetch(comp: dict, force: bool = False) -> Path:
     return dest
 
 
-def fetch_all(selected: list[dict], force: bool = False) -> dict[str, Path | None]:
-    """按需下载；仓库内文件（repo-files）没有 url，值为 None。"""
+def fetch_all(selected: list[dict], force: bool = False,
+              local_ids: list[str] | None = None) -> dict[str, Path | None]:
+    """按需下载；仓库内文件（repo-files）没有 url，值为 None。
+
+    local_ids 里的组件（build dev 指定的 git-tree / walk）不下载，
+    结果给 None，装配时改从本地工作区取代码。
+    """
+    local_ids = set(local_ids or ())
     result: dict[str, Path | None] = {}
     for comp in selected:
+        if comp["id"] in local_ids:
+            common.log(f"本地工作区 {comp['id']}: 跳过下载")
+            result[comp["id"]] = None
+            continue
         if not comp.get("url"):
             result[comp["id"]] = None
             continue

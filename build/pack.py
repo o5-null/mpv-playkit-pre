@@ -56,8 +56,9 @@ def pack_basename(name: str, version: str) -> str:
     return f"{base}-{name}" if is_full(name) else f"{base}-pack-{name}"
 
 
-def pack_stage(name: str, version: str) -> Path:
-    return common.STAGE_ROOT / pack_basename(name, version)
+def pack_stage(name: str, version: str,
+               stage_root: Path | None = None) -> Path:
+    return (stage_root or common.STAGE_ROOT) / pack_basename(name, version)
 
 
 def _short_id(comp: dict) -> str:
@@ -85,9 +86,11 @@ def _tree_size(root: Path) -> int:
 
 
 def write_pack_info(stage: Path, name: str, version: str, selected: list[dict],
-                    archives: dict[str, Path | None]) -> None:
+                    archives: dict[str, Path | None],
+                    local_ids: list[str] | None = None) -> None:
     """写 PACK_INFO.json：补丁包自己的元信息，不影响基础包的 BUILD_INFO.json。"""
     pack = common.load_pack(name)
+    local_ids = list(local_ids or [])
     info = {
         "name": name,
         "title": pack.get("title") or name,
@@ -111,6 +114,14 @@ def write_pack_info(stage: Path, name: str, version: str, selected: list[dict],
             for c in selected
         ],
     }
+    if local_ids:
+        # 本地测试构建：这些组件来自工作区，锁里的版本/哈希不代表实际内容
+        info["local_workspace"] = local_ids
+        for entry in info["components"]:
+            if entry["id"] in local_ids:
+                entry["version"] = "local"
+                entry["local_workspace"] = True
+        info["note"] = "本地测试构建（build dev）：这些组件取自工作区，不是锁里的提交"
     (stage / "PACK_INFO.json").write_text(
         json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -164,30 +175,49 @@ def verify_pack_stage(stage: Path, selected: list[dict] | None = None,
 
 
 def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
-                  without_ids: list[str] | None = None) -> tuple[Path, list[dict]]:
-    """下载并装配档位包 stage（不打包）。全量包先装基础包，再叠本档组件。"""
+                  without_ids: list[str] | None = None,
+                  stage_root: Path | None = None,
+                  local_ids: list[str] | None = None) -> tuple[Path, list[dict]]:
+    """下载并装配档位包 stage（不打包）。全量包先装基础包，再叠本档组件。
+
+    stage_root 换掉 stage 根（build dev 用它把中间目录放进出包目录），
+    local_ids 指定改读本地工作区的组件（基础装配里已经装好，这里不重复装）。
+    """
     from .assemble import assemble
 
     full = is_full(name)
+    local_ids = list(local_ids or [])
     selected = select_pack_components(name, with_ids, without_ids)
     common.log(f"装配{'全量包' if full else '补丁包'} {name}（{version}），组件: "
                + ", ".join(c["id"] for c in selected))
-    stage = pack_stage(name, version)
+    stage = pack_stage(name, version, stage_root)
     common.remove_tree(stage)
     stage.mkdir(parents=True, exist_ok=True)
 
     # 全量包：基础包装进同一个 stage（assemble 自己会清目录，所以传 stage 而不是先建）
     # 同时把本档包名交给配置清单，否则基础包会按 base 把本档的 vpy 裁掉。
     if full:
-        assemble(version, stage=stage, pack=name)
+        assemble(version, stage=stage, pack=name, local_ids=local_ids)
 
-    archives = fetch.fetch_all(selected)
+    archives = fetch.fetch_all(selected, local_ids=local_ids)
+    # 基础装配（assemble）已按本地规则装过这些组件；这里不再用 lock 版本重装一遍，
+    # 否则 k7sfunc 会被下载回来的 tarball 覆盖。
     for comp in selected:
+        if comp["id"] in local_ids:
+            if full:
+                continue
+            # 补丁包里也会出现（清单层面），照同一条本地规则装
+            from .assemble import install_git_tree, install_walk
+            installer = (install_walk if comp["kind"] == "walk"
+                         else install_git_tree)
+            installer(stage, comp, None)
+            run_post_steps(stage, comp)
+            continue
         INSTALLERS[comp["kind"]](stage, comp, archives[comp["id"]])
         run_post_steps(stage, comp)
     # 本档组件装完后再生成一次：组件也可能带来 vpy（如 k7sfunc 的引擎脚本）
     config.apply(stage, name)
-    write_pack_info(stage, name, version, selected, archives)
+    write_pack_info(stage, name, version, selected, archives, local_ids)
     verify_pack_stage(stage, selected, full=full, pack=name)
     common.log(f"档位包 stage 完成: {stage} ({_tree_size(stage) / 1e6:.1f} MB)")
     return stage, selected
@@ -196,12 +226,15 @@ def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
 def build_pack(name: str, version: str, out_dir: Path | None = None,
                with_ids: list[str] | None = None,
                without_ids: list[str] | None = None,
-               fmt: str = package.DEFAULT_FORMAT) -> Path:
+               fmt: str = package.DEFAULT_FORMAT,
+               stage_root: Path | None = None,
+               local_ids: list[str] | None = None) -> Path:
     """装配 + 打包 + 校验归档，返回产物路径。"""
     from . import verify  # 避免循环导入
 
     full = is_full(name)
-    stage, _ = assemble_pack(name, version, with_ids, without_ids)
+    stage, _ = assemble_pack(name, version, with_ids, without_ids,
+                             stage_root=stage_root, local_ids=local_ids)
     archive = package.package_stage(stage, out_dir=out_dir, flat=not full, fmt=fmt)
     if full:
         verify.check_full_pack_archive(archive)
