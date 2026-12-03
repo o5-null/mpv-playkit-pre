@@ -30,11 +30,11 @@
       "pinned_at": "2026-11-20T15:27:00Z"
     },
     "vs-aji/engine-framegen": {
-      "version": "0.2.2",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.2.2/vs-framegen-0.2.2.zip",
-      "sha256": "bfa079362644a532b15be7a1c8796c653f9c7edbfd5d53f0db5e341c8038d289",
-      "size": 253832410,
-      "pinned_at": "2026-11-25T16:59:24Z"
+      "version": "0.3.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
+      "pinned_at": "2026-12-03T13:56:56Z",
+      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
+      "size": 356024506
     },
     "vs-aji/vsaji": {
       "version": "1.0.0",
@@ -44,11 +44,11 @@
       "pinned_at": "2026-11-27T18:17:06Z"
     },
     "vs-framegen-dlls": {
-      "version": "0.2.2",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.2.2/vs-framegen-0.2.2.zip",
-      "sha256": "bfa079362644a532b15be7a1c8796c653f9c7edbfd5d53f0db5e341c8038d289",
-      "size": 253832410,
-      "pinned_at": "2026-11-25T16:58:42Z"
+      "version": "0.3.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
+      "pinned_at": "2026-12-03T13:56:55Z",
+      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
+      "size": 356024506
     },
     "vs-plugin-akarin": {
       "version": "1.5.0",
@@ -121,11 +121,11 @@
       "pinned_at": "2026-11-20T18:08:48Z"
     },
     "vsdlssg/engine-framegen": {
-      "version": "0.2.2",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.2.2/vs-framegen-0.2.2.zip",
-      "sha256": "bfa079362644a532b15be7a1c8796c653f9c7edbfd5d53f0db5e341c8038d289",
-      "size": 253832410,
-      "pinned_at": "2026-11-25T16:59:24Z"
+      "version": "0.3.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
+      "pinned_at": "2026-12-03T13:56:56Z",
+      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
+      "size": 356024506
     },
     "yt-dlp": {
       "version": "2026.10.26",

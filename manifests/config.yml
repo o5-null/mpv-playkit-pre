@@ -63,8 +63,8 @@ presets:
     gpu: true
 
   # ANR（Apex Neural Rendering）：vs-framegen 0.3.0 起 vanr.dll / vanrvk.dll 随 release
-  # 分发，引擎包放在 vs-plugins\anr\（nr_fg.ini 必须在该目录）。上游引擎包不带
-  # LICENSE/NOTICE，再分发要自行确认授权。没有引擎包时预设会在控制台报
+  # 分发，本仓库的档位包会把引擎包装到 vs-plugins\anr\（nr_fg.ini 必须在该目录）。
+  # 上游引擎包不带 LICENSE/NOTICE，再分发要自行确认授权。没有引擎包时预设会在控制台报
   # vanr: no Apex Neural Rendering provider，属于缺件降级而不是崩溃。
   # 标签与其它五个引擎渠道一致写 (DLC-vsFG)：引擎包是否随包是部署事实（见 requires），
   # 不是渠道名；规则见根 AGENT.md「文案与术语（全局）」。
@@ -72,7 +72,7 @@ presets:
     key: "["
     vpy: vs/MEMC_ANR.vpy
     label: 预设 补帧 ANR 2-6× (DLC-vsFG)
-    requires: ANR 引擎包（vs-plugins\anr）
+    requires: ANR 引擎包（随包，vs-plugins\anr）
     multi: true
     gpu: true
 

@@ -216,7 +216,8 @@ components:
       - Lib/site-packages/vapoursynth/plugins/nnedi3_weights.bin
 
   # 帧生成插件的四个 VS 插件 DLL（约 0.6 MB），基础包自带，开箱能 `core.std.LoadPlugin`。
-  # 引擎不在这里：DLSS-G / XeSS-FG 的 NGX 引擎包按档位走 manifests/packs/vsdlssg.yml。
+  # 引擎不在这里：DLSS-G / XeSS-FG / VFG / FSR4 / ANR 的运行时按档位走
+  # manifests/packs/vsdlssg.yml 与 vs-aji.yml。
   # 落点放在 vs-plugins/ 而不是 vapoursynth/plugins/：MEMC_*.vpy 先 hasattr 检查、
   # 没有再 LoadPlugin 这个路径，避免"自动加载 + 手动加载"两份实例。
   - id: vs-framegen-dlls
@@ -226,14 +227,17 @@ components:
     license: MIT
     extract: zip
     install_to: .
-    # 发行包里的引擎与运行时目录（v0.2.0 起是 vs-plugins/dlss45、vs-plugins/xessfg，
-    # 另有 vfg/、fsr4/ 两颗引擎的运行时；旧版是 vs-plugins/bin/<引擎>）
-    # 基础包只要四个 DLL，这些目录交给档位包
+    # 发行包里的引擎与运行时目录（v0.2.0 起是 vs-plugins/dlss45、vs-plugins/xessfg；
+    # 0.3.0 起另有 vfg/、fsr4/、anr/ 与 vanr.dll、vanrvk.dll；旧版是 vs-plugins/bin/<引擎>）
+    # 基础包只要四个核心 DLL，这些目录与 ANR 插件交给档位包
     exclude:
       - vs-plugins/dlss45
       - vs-plugins/xessfg
       - vs-plugins/vfg
       - vs-plugins/fsr4
+      - vs-plugins/anr
+      - vs-plugins/vanr.dll
+      - vs-plugins/vanrvk.dll
       - vs-plugins/bin
     provides:
       - vs-plugins/vdlssg.dll
@@ -258,11 +262,13 @@ components:
   # 钉住的是 fork 的 commit；tarball 剥掉顶层目录后按 paths 复制。
   # 只取需要的东西：整个 src/k7sfunc 包 + 本 fork 新增的前端文件，
   # 不碰上游 mpv/ 里的 mpv.conf / input.conf（那会覆盖 mpv_PlayKit 的主配置）。
+  # build dev 时 archive 为 None，改从 source 指向的本地仓库工作区按同一份 paths 复制。
   - id: k7sfunc
     kind: git-tree
     summary: K7sfunc 自维护 fork（含 PLAYKIT 预设与前端）
     upstream: o5-null/K7sfunc
     license: GPL-3.0-or-later
+    source: ..\k7sfunc
     paths:
       - source: src/k7sfunc
         target: Lib/site-packages/k7sfunc

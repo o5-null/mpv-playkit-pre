@@ -6,6 +6,9 @@
 # 本档补齐"能跑"的那部分：
 #   1. vs-plugins/dlss45  DLSS-G 4.5 的 NGX 引擎，含 sm86（RTX 20/30 系）解锁
 #   2. vs-plugins/xessfg  XeSS-FG 的 NGX 引擎
+#   3. vs-plugins/vfg     NVIDIA Video Frame Generation
+#   4. vs-plugins/fsr4    AMD FidelityFX Frame Generation
+#   5. vs-plugins/anr     ANR 引擎包，配套 vanr.dll / vanrvk.dll
 #
 # 这是**默认档**：大多数用户只下本包即可（default: true）。
 # aji（AnimeJaNai libaji）的补帧 / 超分 / 时序是另一套运行时，单独发 vs-aji 全量包；
@@ -20,18 +23,19 @@ title: 帧生成引擎全量包（默认档）
 default: true
 full: true
 summary: >-
-  完整播放器（自维护 mpv + Python + VapourSynth + K7sfunc 预设层）再加 DLSS-G 4.5 / XeSS-FG
-  的 NGX 引擎（解锁 sm86，RTX 20/30 系可用），解压即用，不依赖 CUDA 工具包。
+  完整播放器（自维护 mpv + Python + VapourSynth + K7sfunc 预设层）再加 DLSS-G 4.5 / XeSS-FG /
+  VFG / FSR4 / ANR 五套帧生成引擎（DLSS-G 解锁 sm86，RTX 20/30 系可用），解压即用，不依赖
+  CUDA 工具包。
   aji（AnimeJaNai）补帧 / 超分 / 时序请下 vs-aji 全量包。
 
 components:
-  # o5-null/vs-framegen v0.2.0 起发行包是一个合并 zip（四个 DLL + dlss45/xessfg/vfg/fsr4），
-  # 本档只要四棵运行时目录，全在这一个组件里装；四个 DLL 由基础包的 `vs-framegen-dlls`
-  # 负责（同一个资产，`fetch` 的缓存按 sha256 命名，两处共用一份下载）。
+  # o5-null/vs-framegen 0.3.0 起发行包是一个合并 zip（六个 DLL + dlss45/xessfg/vfg/fsr4/anr），
+  # 本档只要五棵运行时目录与 ANR 的两个插件 DLL，全在这一个组件里装；四个核心 DLL 由基础包的
+  # `vs-framegen-dlls` 负责（同一个资产，`fetch` 的缓存按 sha256 命名，两处共用一份下载）。
   # 注意 dlssg_sm86/logs/.gitkeep 不能丢：日志目录不存在时引擎会静默失败。
   - id: engine-framegen
     kind: archive
-    summary: 帧生成引擎运行时（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4）
+    summary: 帧生成引擎运行时（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4 / ANR）
     upstream: o5-null/vs-framegen
     license: MIT
     extract: zip
@@ -41,6 +45,9 @@ components:
       - vs-plugins/xessfg
       - vs-plugins/vfg
       - vs-plugins/fsr4
+      - vs-plugins/anr
+      - vs-plugins/vanr.dll
+      - vs-plugins/vanrvk.dll
     provides:
       - vs-plugins/dlss45/dlssg2f.exe
       - vs-plugins/dlss45/dlssg_sm86.ini
@@ -57,4 +64,14 @@ components:
       - vs-plugins/fsr4/amd_fidelityfx_framegeneration_dx12.dll
       - vs-plugins/fsr4/smv_fsrfg_bridge.dll
       - vs-plugins/fsr4/smv_vkd3d_d3d12.dll
+      - vs-plugins/vanr.dll
+      - vs-plugins/vanrvk.dll
+      - vs-plugins/anr/nr_fg.ini
+      - vs-plugins/anr/nr_fg_package.json
+      - vs-plugins/anr/nvngx_dlssg.dll
+      - vs-plugins/anr/anr-vkloader.dll
+      - vs-plugins/anr/path_table.json
+      - vs-plugins/anr/adapters/pack.nrx
+      - vs-plugins/anr/kernels/pack.nrx
+      - vs-plugins/anr/kernels-portable/pack.nrx
 

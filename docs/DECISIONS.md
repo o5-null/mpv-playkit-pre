@@ -757,3 +757,25 @@
 - **边界**：CI 现在没有任何归档产物，出问题只能看日志；要从 CI 拿包必须走 release 工作流。
   `release` 与 `pack` 都要求 stage 已装配，`release` 会自己装配，`pack` 复用现有 stage。
 
+## 46. vs-framegen 钉到 0.3.0，ANR 运行时随包（2026-12-03）
+
+- **决策**：`sources.lock.json` 的 `vs-framegen-dlls`、`vsdlssg/engine-framegen`、
+  `vs-aji/engine-framegen` 三处从 `0.2.2` 升到 `0.3.0`（356,024,506 B，
+  `sha256 6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b`）。
+  `manifests/packs/vsdlssg.yml` 与 `vs-aji.yml` 的 `engine-framegen` 增加
+  `vs-plugins/anr`、`vs-plugins/vanr.dll`、`vs-plugins/vanrvk.dll` 的 include 与 provides；
+  基础组件 `vs-framegen-dlls` 继续只装四个核心 DLL，并排除这三项，避免基础 stage 误收。
+- **原因**：0.3.0 的发行 zip 是六个 DLL + 五套引擎包（新增 `anr/`），0.2.2 没有 ANR
+  运行时；不升级则菜单里的 ANR 预设必然缺件降级。版本仍固定钉住而不是 `latest`，
+  因为引擎会改变帧生成输出与 ABI，构建需要可复现、可回滚。
+- **边界**：ANR 引擎包上游没有 LICENSE/NOTICE，随包分发与再分发需自行确认授权；
+  `nr_fg.ini` 必须在 `vs-plugins\anr\`，缺失时 `vanr: no Apex Neural Rendering provider`。
+  同一个 356 MB 资产由三个 lock 键共用，`fetch` 仍按 sha256 只缓存一份。
+- **验证**：本地 `python build_dev.py vsdlssg|vs-aji --no-mpv --no-local-dlls --no-archive --no-player`
+  均通过，stage 内含 `MEMC_ANR.vpy`、`vs-plugins/vanr.dll`、`vanrvk.dll`、
+  `vs-plugins/anr/nr_fg.ini` 与三份 `pack.nrx`。
+- **未完成/边界**：标准 `python -m build assemble` 仍用 lock 里的 k7sfunc `ee8d107`，
+  该提交不含 `MEMC_ANR.vpy`，配置裁剪会报 `启用的 vpy 不在包里: MEMC_ANR.vpy`。
+  需先把本地 k7sfunc（HEAD `01db7f1`，含 ANR 的 `eb249c7`）推到 origin，
+  再用 `build.pin` 把 k7sfunc 钉到该提交；在此之前不要发版。
+

@@ -2,7 +2,7 @@
 #
 # 定位：**全量包**（full: true），内容是 **vsdlssg 档的全部 + aji**：
 # 自带完整播放器（自维护 mpv + Python + VapourSynth + K7sfunc 预设层），
-# 既有四个帧生成引擎（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4），
+# 既有五个帧生成引擎（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4 / ANR），
 # 又有 aji（AnimeJaNai libaji）的补帧 / 超分 / 时序运行时与模型，解压即用。
 #
 # 本档取代原来的 vs-mlrt 档：不再装 vs-mlrt（VapourSynth 的 TensorRT 推理插件）及其
@@ -17,7 +17,8 @@
 # 目录分工（不能合并）：
 #   vs-plugins/aji/                                  <- 插件 + libaji + 运行库 + conf + models + rife
 #   Lib/site-packages/vapoursynth/plugins/vsaji.dll  <- R82+ 自动加载（与上面同一份文件的副本）
-#   vs-plugins/dlss45|xessfg|vfg|fsr4                <- 帧生成引擎运行时（与 vsdlssg 档相同）
+#   vs-plugins/dlss45|xessfg|vfg|fsr4|anr            <- 帧生成引擎运行时（与 vsdlssg 档相同）
+#   vs-plugins/vanr.dll|vanrvk.dll                    <- ANR 的 D3D12 / Vulkan 插件
 
 schema: 1
 name: vs-aji
@@ -25,17 +26,17 @@ title: 帧生成 + aji 全量包（完整版）
 full: true
 summary: >-
   完整播放器（自维护 mpv + Python + VapourSynth + K7sfunc 预设层）再加 DLSS-G 4.5 /
-  XeSS-FG / NVIDIA VFG / AMD FSR4 四套帧生成引擎，以及 aji（AnimeJaNai libaji）的
+  XeSS-FG / VFG / FSR4 / ANR 五套帧生成引擎，以及 aji（AnimeJaNai libaji）的
   RIFE 补帧、2× 超分、时序处理与三层叠加。包内自带 TensorRT / TensorRT-RTX 依赖与
   8 个超分 / 时序模型，解压即用。
 
 components:
-  # 与 vsdlssg 档相同的合并 zip（四个 DLL 由基础包的 `vs-framegen-dlls` 负责，
-  # 这里只要四棵运行时目录；同一个资产按 sha256 共用一份下载）。
+  # 与 vsdlssg 档相同的合并 zip（四个核心 DLL 由基础包的 `vs-framegen-dlls` 负责，
+  # 这里只要五棵运行时目录与 ANR 的两个插件 DLL；同一个资产按 sha256 共用一份下载）。
   # 注意 dlssg_sm86/logs/.gitkeep 不能丢：日志目录不存在时引擎会静默失败。
   - id: engine-framegen
     kind: archive
-    summary: 帧生成引擎运行时（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4）
+    summary: 帧生成引擎运行时（DLSS-G 4.5 / XeSS-FG / NVIDIA VFG / AMD FSR4 / ANR）
     upstream: o5-null/vs-framegen
     license: MIT
     extract: zip
@@ -45,6 +46,9 @@ components:
       - vs-plugins/xessfg
       - vs-plugins/vfg
       - vs-plugins/fsr4
+      - vs-plugins/anr
+      - vs-plugins/vanr.dll
+      - vs-plugins/vanrvk.dll
     provides:
       - vs-plugins/dlss45/dlssg2f.exe
       - vs-plugins/dlss45/dlssg_sm86.ini
@@ -61,6 +65,16 @@ components:
       - vs-plugins/fsr4/amd_fidelityfx_framegeneration_dx12.dll
       - vs-plugins/fsr4/smv_fsrfg_bridge.dll
       - vs-plugins/fsr4/smv_vkd3d_d3d12.dll
+      - vs-plugins/vanr.dll
+      - vs-plugins/vanrvk.dll
+      - vs-plugins/anr/nr_fg.ini
+      - vs-plugins/anr/nr_fg_package.json
+      - vs-plugins/anr/nvngx_dlssg.dll
+      - vs-plugins/anr/anr-vkloader.dll
+      - vs-plugins/anr/path_table.json
+      - vs-plugins/anr/adapters/pack.nrx
+      - vs-plugins/anr/kernels/pack.nrx
+      - vs-plugins/anr/kernels-portable/pack.nrx
 
   # aji 发行包（o5-null/vsaji 的 release，`vsaji\scripts\make-release.py` 产出）：
   # zip 根下是 aji/，内部扁平布局 —— vsaji.dll 与 aji.dll / aji_trt.dll / trt/ 同层，
