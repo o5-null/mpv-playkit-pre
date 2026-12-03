@@ -25,7 +25,7 @@ presets:
     label: 预设 补帧 MVTools_快速
     requires: mvtools
 
-  # 下面四个是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4）
+  # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr）
   # 由 manifests/packs/vsdlssg.yml 装进 vs-plugins/，其他包不可用。
   - id: dlssg
     key: "*"
@@ -46,7 +46,7 @@ presets:
   - id: vfg
     key: ")"
     vpy: vs/MEMC_VFG_NV.vpy
-    label: 预设 补帧 VFG 2-6× (DLC-vsFG)
+    label: 预设 补帧 VFG 2-8× (DLC-vsFG)
     requires: vsdlssg 引擎 vvfg
     multi: true
     gpu: true
@@ -56,6 +56,18 @@ presets:
     vpy: vs/MEMC_FSR4.vpy
     label: 预设 补帧 FSR4 (DLC-vsFG)
     requires: vsdlssg 引擎 vfsr4
+    multi: true
+    gpu: true
+
+  # ANR（Apex Neural Rendering）：插件 vanr.dll 由 vs-framegen 构建发行（0.2.2 尚未
+  # 包含，需下一版发行或本地构建），引擎包按许可由用户自备（放到 vs-plugins\anr\，
+  # nr_fg.ini 在该目录）。没有引擎包时预设会在控制台报
+  # vanr: no Apex Neural Rendering provider，属于缺件降级而不是崩溃。
+  - id: anr
+    key: "["
+    vpy: vs/MEMC_ANR.vpy
+    label: 预设 补帧 ANR 2-6× (自备引擎)
+    requires: ANR 引擎包（vs-plugins\anr）
     multi: true
     gpu: true
 
@@ -195,6 +207,7 @@ packs:
       - xessfg
       - vfg
       - fsr4
+      - anr
 
   # aji 档（全量包）：vsdlssg 的全部预设 + aji 三层叠加/超分/时序。
   # 帧生成引擎运行时与 aji 运行时/模型都由 manifests/packs/vs-aji.yml 装配。
@@ -205,6 +218,7 @@ packs:
       - xessfg
       - vfg
       - fsr4
+      - anr
       - aji_rife
       - aji_upscale
       - aji_tfix
@@ -219,6 +233,7 @@ packs:
       - xessfg
       - vfg
       - fsr4
+      - anr
       - aji_rife
       - aji_upscale
       - aji_tfix
