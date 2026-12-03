@@ -774,8 +774,8 @@
 - **验证**：本地 `python build_dev.py vsdlssg|vs-aji --no-mpv --no-local-dlls --no-archive --no-player`
   均通过，stage 内含 `MEMC_ANR.vpy`、`vs-plugins/vanr.dll`、`vanrvk.dll`、
   `vs-plugins/anr/nr_fg.ini` 与三份 `pack.nrx`。
-- **未完成/边界**：标准 `python -m build assemble` 仍用 lock 里的 k7sfunc `ee8d107`，
-  该提交不含 `MEMC_ANR.vpy`，配置裁剪会报 `启用的 vpy 不在包里: MEMC_ANR.vpy`。
-  需先把本地 k7sfunc（HEAD `01db7f1`，含 ANR 的 `eb249c7`）推到 origin，
-  再用 `build.pin` 把 k7sfunc 钉到该提交；在此之前不要发版。
-
+- **完成**：k7sfunc 已推送到 `01db7f1`（`1.9.0+pre.14`），并用 `build.pin` 写入 lock。
+  标准 `python -m build pack --name vsdlssg|vs-aji` 均完成 7z 归档与全量包校验，
+  `smoke` 通过；两个 stage 均含 `vs-plugins/anr/nr_fg.ini`、`vanr.dll`、`vanrvk.dll`。
+  ANR 预设实测需要 ≥1280×720：320×240/640×360 会报
+  `vanr: CreateFeature failed (NGX 0xbad00000)`，1280×720 正常构图。
