@@ -11,7 +11,7 @@
 //!HOOK LUMA
 //!BIND HOOKED
 //!SAVE DPID_LUMA_H
-//!DESC [kDPID_dscale_luma_RT] bilinear guide horizontal
+//!DESC [kDPID_luma_RT] bilinear guide horizontal
 //!WIDTH HOOKED.w OUTPUT.w * NATIVE_CROPPED.w /
 //!WHEN OUTPUT.w NATIVE_CROPPED.w < OUTPUT.h NATIVE_CROPPED.h < *
 
@@ -67,7 +67,7 @@ vec4 hook() {
 //!HOOK LUMA
 //!BIND DPID_LUMA_H
 //!SAVE DPID_LUMA_GUIDE
-//!DESC [kDPID_dscale_luma_RT] bilinear guide vertical
+//!DESC [kDPID_luma_RT] bilinear guide vertical
 //!WIDTH DPID_LUMA_H.w
 //!HEIGHT HOOKED.h OUTPUT.h * NATIVE_CROPPED.h /
 //!WHEN OUTPUT.w NATIVE_CROPPED.w < OUTPUT.h NATIVE_CROPPED.h < *
@@ -125,7 +125,7 @@ vec4 hook() {
 //!HOOK LUMA
 //!BIND HOOKED
 //!BIND DPID_LUMA_GUIDE
-//!DESC [kDPID_dscale_luma_RT] weighted source footprint
+//!DESC [kDPID_luma_RT] weighted source footprint
 //!WIDTH DPID_LUMA_GUIDE.w
 //!HEIGHT DPID_LUMA_GUIDE.h
 //!WHEN OUTPUT.w NATIVE_CROPPED.w < OUTPUT.h NATIVE_CROPPED.h < *

@@ -11,7 +11,7 @@
 //!HOOK POSTKERNEL
 //!BIND HOOKED
 //!BIND PREKERNEL
-//!DESC [kDPID_dscale_md_RT] weighted source footprint
+//!DESC [kDPID_md_RT] weighted source footprint
 //!WHEN PREKERNEL.w POSTKERNEL.w > PREKERNEL.h POSTKERNEL.h > *
 
 #define DPID_SRC_LEFT 0.0

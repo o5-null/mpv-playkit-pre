@@ -11,7 +11,7 @@
 //!HOOK MAIN
 //!BIND HOOKED
 //!SAVE DPID_MAIN_H
-//!DESC [kDPID_dscale_rgb_RT] bilinear guide horizontal
+//!DESC [kDPID_rgb_RT] bilinear guide horizontal
 //!WIDTH OUTPUT.w
 //!WHEN OUTPUT.w HOOKED.w < OUTPUT.h HOOKED.h < *
 
@@ -54,7 +54,7 @@ vec4 hook() {
 //!HOOK MAIN
 //!BIND DPID_MAIN_H
 //!SAVE DPID_MAIN_GUIDE
-//!DESC [kDPID_dscale_rgb_RT] bilinear guide vertical
+//!DESC [kDPID_rgb_RT] bilinear guide vertical
 //!WIDTH DPID_MAIN_H.w
 //!HEIGHT OUTPUT.h
 //!WHEN OUTPUT.w HOOKED.w < OUTPUT.h HOOKED.h < *
@@ -98,7 +98,7 @@ vec4 hook() {
 //!HOOK MAIN
 //!BIND HOOKED
 //!BIND DPID_MAIN_GUIDE
-//!DESC [kDPID_dscale_rgb_RT] weighted source footprint
+//!DESC [kDPID_rgb_RT] weighted source footprint
 //!WIDTH DPID_MAIN_GUIDE.w
 //!HEIGHT DPID_MAIN_GUIDE.h
 //!WHEN OUTPUT.w HOOKED.w < OUTPUT.h HOOKED.h < *
