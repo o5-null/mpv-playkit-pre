@@ -779,3 +779,31 @@
   `smoke` 通过；两个 stage 均含 `vs-plugins/anr/nr_fg.ini`、`vanr.dll`、`vanrvk.dll`。
   ANR 预设实测需要 ≥1280×720：320×240/640×360 会报
   `vanr: CreateFeature failed (NGX 0xbad00000)`，1280×720 正常构图。
+
+## 47. vpy 驻留链的 Vulkan 选卡跟随 mpv VO（2026-12-10）
+
+- **现象**：双 RTX 3080（DEV_2206 12G / DEV_2216 10G，同名同 UUID 不同）上，驻留预设报
+  `vdlssg: resident: the clip's Vulkan device and the frame generator's D3D12 device are different GPUs`。
+  不是 sm86 代理的 bug：代理只给一张卡装内核（日志 `selected_luid`），帧生成会话跟着那张卡；
+  错在 VS 的 Vulkan 默认选卡（`vsvulkan.cpp:596-633`，discrete 之间按枚举顺序/最大 heap）
+  与 mpv VO 的卡不是同一张，`dlssg_gpu.cpp:287-294` 的 UUID 校验如实拒绝。
+  此前一直 `Resident=0`（CPU 回读），不走 Vulkan→CUDA 互操作，所以没撞上。
+- **决策**：驻留链上传前把 Vulkan 钉到 mpv VO 所用的卡。mpv 侧 `k7f_vpypar.lua` 在
+  `apply()` 重建滤镜前调用 `publish_host_device()`，从 `--vulkan-device`/`--d3d11-adapter`
+  的显式值里取卡身份写入环境变量 `VS_D3D11_DEVICE_LUID`（`NVIDIA:0x…`）或
+  `VS_D3D11_DEVICE_UUID`（`NVIDIA:UUID`）；只有显式指定才写，`auto`/按名字的
+  取值一律不写（两张同名卡按名字会拿错）。vpy 侧 `mod_vpy._pin_vulkan_card` 的优先级：
+  宿主 VO（`k7sfunc/scripts/k7f_vpu.py` 读环境） → `VS_VULKAN_LUID` → 代理日志
+  `selected_luid`（`_proxy_selected_luid`，CUDA 里查不到就判定旧记录、不盲选） →
+  `VS_VULKAN_DEVICE` 序号 → 核心默认；只生效一次（Vulkan 设备创建后不可换），
+  `VS_VULKAN_FOLLOW_HOST=0` 可整体关闭。CUDA LUID→UUID 用 ctypes 调 `nvcuda.dll`。
+- **原因**：`gpu=` 是 DXGI 序号，本机还挂着 4 个虚拟显示适配器，序号与真实卡对不上；
+  UUID/LUID 才是唯一身份。代理日志里的 LUID 会随重启/适配器集合变化，不能跨会话盲信。
+- **边界 / 代价**：mpv 侧依赖 `mp.set_env`（脚本在 apply 时调用）；用户用
+  `--no-config` 或 `vulkan-device=auto` 时不会写，退回代理日志/核心默认。
+  `MEMC_DLSSG_NV.vpy` 的链头改为 `k7f.VPY_GPU_CHAIN(...).head(video_in, "vdlssg")`，
+  `MEMC_VFG_NV.vpy` 等仍用裸 `core.std.GPUUpload`（vvfg 非 D3D12 会话，暂无跨卡校验）。
+- **验证**：`vk-interop/test/vkpin_unit.py`（LUID↔UUID 映射、代理日志解析、模板 compile）、
+  `vkpin_e2e.py`（旧记录 LUID 不盲选）、`vkpin_host.py` / 直接设 `VS_D3D11_DEVICE_UUID`
+  与 `_LUID` 两种形态均为 `vulkan uuid = 15c5…`（10G 卡）PASS，日志
+  `[vpy] Vulkan 选卡：跟随 mpv VO（VS_D3D11_DEVICE_UUID） → idx 1`。
