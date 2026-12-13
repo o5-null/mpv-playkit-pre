@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -469,22 +470,23 @@ def git_commit(root: Path = ROOT) -> str:
 
 
 def project_version(explicit: str | None = None) -> str:
-    """VERSION 文件 + 提交短哈希，例如 2026.11.20-9d5954a。
+    """构建日期 + 提交短哈希，例如 2026.12.13-9d5954a。
 
-    显式 --version / PLAYKIT_VERSION 优先；否则 VERSION 文件内容加提交短哈希。
+    显式 --version / PLAYKIT_VERSION 优先；否则取**构建当天**日期（本地时区的
+    YYYY.MM.DD）加提交短哈希。包名因此总是跟着出包那天走，不用每次手改 VERSION。
+    VERSION 文件仍保留，作为「上一次发布的版本」的记录，也方便人工核对。
     """
     if explicit:
         return explicit
     env_version = os.environ.get("PLAYKIT_VERSION")
     if env_version:
         return env_version
-    ver_file = ROOT / "VERSION"
-    base = ver_file.read_text(encoding="utf-8").strip() if ver_file.exists() else ""
+    base = datetime.now().strftime("%Y.%m.%d")
     commit = git_commit()
     short = commit[:7] if commit else ""
-    if not base:
-        return short or "local"
-    return f"{base}-{short}" if short else base
+    if not short:
+        return base
+    return f"{base}-{short}"
 
 
 def package_basename(version: str) -> str:
