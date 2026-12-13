@@ -3,11 +3,11 @@
   "platform": "windows-x64",
   "components": {
     "k7sfunc": {
-      "version": "1.9.0+pre.18",
-      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/6391734",
-      "pinned_at": "2026-12-13T07:47:04Z",
-      "sha256": "72c4b491b5a585f25d30217dc5ecf82d4a34373a55767f7d7482a6dd94a24f80",
-      "size": 464008
+      "version": "1.9.0+pre.19",
+      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/f227a0f",
+      "pinned_at": "2026-12-13T08:02:36Z",
+      "sha256": "01a1a4ad85710f2ee327906099f9a44eb982be18ccac0c4862f08ad297cab878",
+      "size": 465487
     },
     "mpv": {
       "version": "20261210-gafd386480",
