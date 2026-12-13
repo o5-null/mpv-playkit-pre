@@ -41,7 +41,7 @@ presets:
   - id: xessfg
     key: "("
     vpy: vs/MEMC_XESSFG_NV.vpy
-    label: 预设 补帧 XeSS-FG 2× (DLC-vsFG)
+    label: 预设 补帧 XeSS-FG 2-4× (DLC-vsFG)
     requires: vsdlssg 引擎 vxessfg
     multi: true
     gpu: true
@@ -180,9 +180,9 @@ native:
 
 # DLSS 超分段：menu.conf 里紧跟原生滤镜区的独立标记区
 # （# >>> playkit-config:sr / # <<< playkit-config:sr），只有启用了 dlssg 预设的包
-# 才生成。直接菜单只放「关闭 / 简单倍率 / 仅超分 / 上限写法 / DLAA」；目标写法由 vpy 侧
-# 按源尺寸折算成绝对像素（上限语义，不拉伸），状态存在 ~~/_cache/k7f_multi.json，
-# 换片、重启都沿用。目标不大于源时 vpy 侧退回 DLAA（只锐化）。
+# 才生成。直接菜单只放「关闭 / 目标分辨率」两段；目标写法由 vpy 侧按源尺寸折算成
+# 绝对像素（上限语义，不拉伸），状态存在 ~~/_cache/k7f_multi.json，换片、
+# 重启都沿用。目标不大于源时 vpy 侧退回 DLAA（只锐化）。
 # sr_order（先超分还是先插帧）属于参数，在「设置 (&V)」面板里改，
 # 由 k7f_multi 注入当前 DLSS 链（vpypar 面板通过 script-message 转给它）。
 sr:
