@@ -34,19 +34,35 @@ project:
   description: 追踪最新组件版本的 Windows x64 便携 mpv 预览包（mpv_PlayKit 配置 + 自维护 K7sfunc）
 
 components:
-  # mpv 主体：我们自行维护的构建（o5-null/mpv fork，含 vf_playkit 帧倍增滤镜）。
-  # 发行物是该仓库 release 上的平铺 zip：mpv.exe / mpv.com + MSYS2 CLANG64 的
-  # 依赖 DLL 闭包（avcodec / libplacebo / libass / lua51 / vulkan-1 ...）。
-  # 与 shinchiro 官方构建的差别：这里动态链接，DLL 随包平铺，不再依赖系统里的
-  # MSYS2 运行时；也不再带 d3dcompiler_43.dll（Win10/11 系统自带 47 版）。
-  # 本地调试可用环境变量 PLAYKIT_MPV_ARCHIVE 指向自己编出来的 zip 做覆盖。
+  # mpv 主体：改用 shinchiro 官方构建（mpv-winbuild-cmake）。
+  #
+  # 发行物是 7z：平铺的 mpv.exe / mpv.com + 静态链接进去的 ffmpeg / libplacebo /
+  # libass / lua 等（不再需要 MSYS2 运行时），另有 doc/ installer/ mpv/ 等附属目录。
+  # 我们用 kind=mpv-7z 按 members 只取运行时需要的几个条目，装到包根：
+  #   mpv.exe / mpv.com            播放器本体（自带 vf vapoursynth，支持 vo=gpu-next）
+  #   d3dcompiler_43.dll           Win10/11 可能缺的旧版 D3D 着色器编译器
+  #   doc/                         man 页与说明（mpv 运行时按需读取，体积很小）
+  #   mpv/                         官方自带的字体配置目录（fonts.conf 等）
+  # installer/ 是官方安装脚本，本仓库也会在自己的 installer/ 里放补丁脚本，所以不取它。
+  #
+  # 与自维护 fork（o5-null/mpv，含 vf_playkit 原生滤镜）的差别：官方构建没有
+  # playkit 滤镜，所以 native 段（原生滤镜菜单）随之关闭；VS 预设（.vpy）走
+  # vf vapoursynth 照旧可用。要切回自维护构建：
+  #   1) 把下面的 kind 改回 archive / extract: zip / install_to: .，provides 只留 mpv.exe/ mpv.com；
+  #   2) 用 `python -m build.pin --id mpv --url <o5-null/mpv zip> --track` 重钉 lock；
+  #   3) manifests/config.yml 里 native 段恢复 entries。
+  # 本地调试仍可用环境变量 PLAYKIT_MPV_ARCHIVE 指向任意 zip/7z 覆盖（fetch 认它为 mpv）。
   - id: mpv
-    kind: archive
-    summary: mpv 播放器（自维护构建，含 vf_playkit）
-    upstream: o5-null/mpv
+    kind: mpv-7z
+    summary: mpv 播放器（shinchiro 官方构建，含 vf vapoursynth，无 playkit 原生滤镜）
+    upstream: shinchiro/mpv-winbuild-cmake
     license: GPL-2.0-or-later
-    extract: zip
-    install_to: .
+    members:
+      - mpv.exe
+      - mpv.com
+      - d3dcompiler_43.dll
+      - doc
+      - mpv
     provides:
       - mpv.exe
       - mpv.com

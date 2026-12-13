@@ -389,10 +389,11 @@ def render_multi(multi: dict, enabled: bool) -> list[str]:
 
 
 def render_sr(sr: dict, enabled: bool) -> list[str]:
-    """menu.conf 的 DLSS 超分区：关闭 + 简单倍率。
+    """menu.conf 的 DLSS 超分区：关闭 + 目标分辨率档（720/1080/1440/2160）。
 
-    只发消息给 k7f_multi：目标写法（1.5x/2x）由 vpy 侧按源尺寸折算，状态落盘；
-    sr_order 与「仅超分」属于参数，放在「设置」参数面板里改。
+    只发消息给 k7f_multi：value 写分辨率上限（纯数字 = h:<n>），由 vpy 侧按源尺寸
+    折算成绝对尺寸、不拉伸；目标不大于源时 vpy 退回 DLAA（只锐化）。菜单只给分辨率，
+    仅超分 / 两轴上限 / DLAA / sr_order 这些参数走「设置」参数面板，不在菜单铺条目。
     """
     if not enabled:
         return []

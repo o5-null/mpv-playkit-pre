@@ -194,17 +194,12 @@ sr:
   # 直接菜单按「目标分辨率高度」给档，不再写死倍率：
   #   value 是 k7sfunc FRAMEGEN_SR_SIZE 认的上限写法，纯数字 = h:<n>（限高、宽随源比例，不拉伸）。
   #   720/1080/1440/2160 对应 _SR_HEIGHTS 的档位；目标不大于源时 vpy 侧退回 DLAA（只锐化）。
-  #   「only」后缀 = 仅超分不插帧（vpy 侧 multi=1）；两轴上限用 w:/h: 写法（n 是高度）。
+  #   菜单只给分辨率：仅超分 / 两轴上限 / DLAA 由 vpy 侧与「设置」参数面板决定，不在这里铺条目。
   entries:
     - {label: "720p (&7)", value: "720"}
     - {label: "1080p (&1)", value: "1080"}
     - {label: "1440p (&4)", value: "1440"}
     - {label: "2160p (&2)", value: "2160"}
-    - {label: "1080p 仅超分", value: "1080 only"}
-    - {label: "2160p 仅超分", value: "2160 only"}
-    - {label: "w:1920 上限", value: "w:1920"}
-    - {label: "h:1080,w:1920 上限", value: "h:1080,w:1920"}
-    - {label: "DLAA（只锐化）", value: "dlaa"}
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。

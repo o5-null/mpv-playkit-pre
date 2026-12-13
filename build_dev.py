@@ -185,27 +185,41 @@ def rebuild_mpv() -> Path | None:
     return MPV_LOCAL_ZIP
 
 
-def ensure_mpv(no_mpv: bool) -> None:
-    """强制用 mpv-src 重编 mpv，并把 zip 交给打包链。
+def ensure_mpv(no_mpv: bool, source: str = "official") -> None:
+    """决定本次 dev 用哪份 mpv，并把 zip/7z 交给打包链。
 
-    以前按 ``dist\\.mpv-local-revision`` 戳记判断是否重编，但 git describe 的
-    ``-dirty`` 串在同一份 dirty 状态下不变，反复改源码不会触发重编，dev 会静默
-    用旧 exe。现在每次都跑一遍：ninja 是增量的，没改动时只有几秒。
-    ``--no-mpv`` 才退回下载缓存（lock 里的那份）。
+    source 取值（--mpv-source / PLAYKIT_MPV_SOURCE，默认 official）：
+      * ``official``：用 shinchiro 官方构建（components.yml 里 kind=mpv-7z 的那份，
+        lock 里 track 的 7z）。**不重编**，交给 fetch 正常下载/缓存——官方构建是静态的，
+        自带 vf vapoursynth，但没有 playkit 原生滤镜。
+      * ``fork``：从本地 mpv-src（o5-null/mpv fork）ninja 增量重编再打包 zip，
+        通过 PLAYKIT_MPV_ARCHIVE 覆盖。以后要切回自维护构建时用它。
+      * ``cache``：不下载也不重编，直接用缓存/lock 里已有的那份（等同旧 --no-mpv）。
 
-    通过 PLAYKIT_MPV_ARCHIVE 传入，而不是改 lock：锁里的 sha256 只代表已发布
-    资产，本地 zip 对不上；直接 pin 会把这个本地文件钉成发布版本。
+    ``--no-mpv`` 保留为兼容旧脚本的写法，等价于 ``--mpv-source cache``。
     """
     if no_mpv:
-        common.log("[dev] --no-mpv：直接用缓存里的 mpv")
+        source = "cache"
+    if source == "cache":
+        common.log("[dev] mpv 用缓存/ lock 里那份（不重编、不下载新资产）")
         return
-    want = mpv_src_revision()
-    common.log(f"[dev] 强制从 mpv-src 重编 mpv（{want}）")
-    if rebuild_mpv() is None:
-        common.fail("[dev] mpv 重编失败；修好 MSYS2 / 工具链，"
-                    "或加 --no-mpv 用缓存里的 mpv")
-    common.log(f"[dev] mpv 已重编（{want}）")
-    os.environ["PLAYKIT_MPV_ARCHIVE"] = str(MPV_LOCAL_ZIP)
+    if source == "fork":
+        want = mpv_src_revision()
+        common.log(f"[dev] 强制从 mpv-src 重编 mpv（fork: {want}）")
+        if rebuild_mpv() is None:
+            common.fail("[dev] mpv 重编失败；修好 MSYS2 / 工具链，或用 --mpv-source official")
+        common.log(f"[dev] mpv 已重编（{want}）")
+        os.environ["PLAYKIT_MPV_ARCHIVE"] = str(MPV_LOCAL_ZIP)
+        return
+    if source != "official":
+        common.fail(f"[dev] 未知 mpv 来源: {source}（official | fork | cache）")
+    # official：不重编，fetch 会按 lock 里 track 的 shinchiro 7z 下载/缓存。
+    # 本地调试想强行指定某份时仍可用 PLAYKIT_MPV_ARCHIVE（fetch 认它为 mpv 覆盖）。
+    override = os.environ.get("PLAYKIT_MPV_ARCHIVE")
+    if override:
+        common.log(f"[dev] mpv 官方构建：沿用 PLAYKIT_MPV_ARCHIVE 覆盖 {override}")
+    else:
+        common.log(f"[dev] mpv 官方构建（shinchiro，lock {locked_mpv_version()}，不重编）")
 
 
 # ---------------------------------------------------------------- 本地插件 DLL
@@ -451,7 +465,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("packs", nargs="*", help="档位包名（默认全部）")
     parser.add_argument("--version", help="包版本（默认 <VERSION>-dev-<时间戳>）")
     parser.add_argument("--no-archive", action="store_true", help="不出 zip（播放器照样覆盖）")
-    parser.add_argument("--no-mpv", action="store_true", help="不重编 mpv，直接用缓存")
+    parser.add_argument("--no-mpv", action="store_true",
+                        help="不重编也不下载新 mpv，直接用缓存（等价 --mpv-source cache）")
+    parser.add_argument("--mpv-source", choices=("official", "fork", "cache"),
+                        default=os.environ.get("PLAYKIT_MPV_SOURCE", "official"),
+                        help="mpv 来源：official=shinchiro 官方构建（默认，含 vf vapoursynth，"
+                             "无 playkit 原生滤镜）；fork=本地 mpv-src 重编（含原生滤镜）；"
+                             "cache=用缓存那份")
     parser.add_argument("--no-local-dlls", action="store_true",
                         help="不重编 vs-dlssg / vsaji 的本地 DLL（默认每次都编）")
     parser.add_argument("--keep-stage", action="store_true",
@@ -491,8 +511,8 @@ def main(argv: list[str]) -> int:
     else:
         common.log("[dev] 全部组件走 lock（--local none）")
 
-    # mpv 先跟上源码，再装配（所有档位共用同一份 mpv zip）
-    ensure_mpv(args.no_mpv)
+    # mpv 先跟上来源，再装配（所有档位共用同一份 mpv）
+    ensure_mpv(args.no_mpv, args.mpv_source)
 
     # 插件 DLL 也先重编：编不过就中止，绝不让旧 DLL 混进 dev 包
     if args.no_local_dlls:

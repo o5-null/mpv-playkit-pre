@@ -10,9 +10,9 @@
       "size": 570991
     },
     "mpv": {
-      "version": "2026.11.28-gc084b26",
-      "url": "https://github.com/o5-null/mpv/releases/download/playkit-nightly/mpv-x86_64-playkit-nightly.zip",
-      "pinned_at": "2026-11-28T05:10:03Z",
+      "version": "20261210-gafd386480",
+      "url": "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-20261210-git-afd386480c.7z",
+      "pinned_at": "2026-12-13T00:20:00Z",
       "track": true
     },
     "python": {

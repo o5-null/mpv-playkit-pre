@@ -83,8 +83,13 @@ def install_mpv(stage: Path, comp: dict, archive: Path) -> None:
             src = tmp / member
             if not src.exists():
                 common.fail(f"{comp['id']}: 压缩包内缺少 {member}")
-            common.copy_file(src, stage / member)
-        common.log(f"{comp['id']}: 取出 {len(members)} 个文件")
+            # member 可能是单个文件（mpv.exe）也可能是目录（doc/、mpv/），
+            # 官方 mpv 7z 里两者都有；目录走 copy_tree 整棵拷过去。
+            if src.is_dir():
+                common.copy_tree(src, stage / member)
+            else:
+                common.copy_file(src, stage / member)
+        common.log(f"{comp['id']}: 取出 {len(members)} 个条目")
     finally:
         # 解包目录不删会一路堆在 .work，每次构建都留一份完整副本
         common.remove_tree(tmp)
