@@ -3,11 +3,11 @@
   "platform": "windows-x64",
   "components": {
     "k7sfunc": {
-      "version": "1.9.0+pre.14",
-      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/01db7f1b17b580aa511945c8461b6d87f1f70467",
-      "pinned_at": "2026-12-03T14:24:06Z",
-      "sha256": "0d1ed5091d8261f510d2620f090235c1858eeadbdc1c9a20a4fe163cfa32f8a6",
-      "size": 570991
+      "version": "1.9.0+pre.18",
+      "url": "https://codeload.github.com/o5-null/K7sfunc/tar.gz/6391734",
+      "pinned_at": "2026-12-13T07:47:04Z",
+      "sha256": "72c4b491b5a585f25d30217dc5ecf82d4a34373a55767f7d7482a6dd94a24f80",
+      "size": 464008
     },
     "mpv": {
       "version": "20261210-gafd386480",
@@ -30,11 +30,11 @@
       "pinned_at": "2026-11-20T15:27:00Z"
     },
     "vs-aji/engine-framegen": {
-      "version": "0.3.0",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
-      "pinned_at": "2026-12-03T13:56:56Z",
-      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
-      "size": 356024506
+      "version": "0.4.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.4.0/vs-framegen-0.4.0.zip",
+      "pinned_at": "2026-12-13T07:47:19Z",
+      "sha256": "d28eb32eae8c0b9864e36bfb343d704e6b4081ef53b25e0fd6d2f55837822cc7",
+      "size": 369668475
     },
     "vs-aji/vsaji": {
       "version": "1.0.0",
@@ -44,11 +44,11 @@
       "pinned_at": "2026-11-27T18:17:06Z"
     },
     "vs-framegen-dlls": {
-      "version": "0.3.0",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
-      "pinned_at": "2026-12-03T13:56:55Z",
-      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
-      "size": 356024506
+      "version": "0.4.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.4.0/vs-framegen-0.4.0.zip",
+      "pinned_at": "2026-12-13T07:47:18Z",
+      "sha256": "d28eb32eae8c0b9864e36bfb343d704e6b4081ef53b25e0fd6d2f55837822cc7",
+      "size": 369668475
     },
     "vs-plugin-akarin": {
       "version": "1.5.0",
@@ -121,11 +121,11 @@
       "pinned_at": "2026-11-20T18:08:48Z"
     },
     "vsdlssg/engine-framegen": {
-      "version": "0.3.0",
-      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.3.0/vs-framegen-0.3.0.zip",
-      "pinned_at": "2026-12-03T13:56:56Z",
-      "sha256": "6ca4b6eee74ea79823d2a7e0de78c37d6ef6ca51a2a3f88bf4fdb72d7648a47b",
-      "size": 356024506
+      "version": "0.4.0",
+      "url": "https://github.com/o5-null/vs-framegen/releases/download/v0.4.0/vs-framegen-0.4.0.zip",
+      "pinned_at": "2026-12-13T07:47:18Z",
+      "sha256": "d28eb32eae8c0b9864e36bfb343d704e6b4081ef53b25e0fd6d2f55837822cc7",
+      "size": 369668475
     },
     "yt-dlp": {
       "version": "2026.10.26",
