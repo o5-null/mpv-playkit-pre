@@ -125,6 +125,13 @@ presets:
 
 # 原生滤镜段：menu.conf 里紧跟 VS 预设区、在着色器之前的独立标记区
 # （# >>> playkit-config:native / # <<< playkit-config:native）。
+#
+# 【2026-12-13 起禁用】playkit-pre 改用 shinchiro 官方 mpv 构建，官方 mpv 没有
+# `playkit` 原生滤镜（vf_playkit 只在自维护 fork 里），所以这里 entries 清空，
+# 菜单整段不生成（render_native 见空 entries 返回 []）。VS 预设（vf vapoursynth）
+# 不受影响。要切回自维护 mpv 时：把 entries 恢复成下面注释掉的两条，
+# 并把 components.yml 的 mpv 组件切回 archive（见该组件注释）。
+#
 # 每个条目只有一条命令，倍率跟随「倍数 (&M)」菜单（不再有倍率子菜单）；只有
 # packs 里列出的档位才生成——其他包没有对应的 DLL/运行时，宁可整段不出现，
 # 也不留点不动的项。
@@ -137,68 +144,29 @@ native:
   clear_label: 清空 (&C)
   # 清空要一起把解码模式还回去，否则后面的 VS 预设会拿到 D3D11 帧
   clear_command: vf clr ""; set hwdec auto-copy
-  entries:
-    - id: dlssg_native
-      label: DLSS-G 帧生成 (&D)
-      packs: [vsdlssg, vs-aji, dev]
-      vf: playkit
-      # 套用时把规格发给它，由它注入当前倍数（省略则默认 k7f_multi）
-      target: k7f_multi
-      # 打包后必须存在的文件（相对 stage），缺失即构建失败
-      file: vs-plugins/vdlssg.dll
-      params:
-        dll: vs-plugins/vdlssg.dll
-        proxy_dir: vs-plugins/dlss45
-      # 原生滤镜只认 D3D11 硬件帧，回归测试里先切 hwdec 再跑
-      gpu: true
-      # 参数子菜单：只发 script-message 给 k7f_multi，由它把值注入当前 vf 链
-      # （playkit 只在滤镜创建时读这些键，所以改动会重建一次滤镜）。
-      # dlss45 走同一个 desc，cut/dup 对应 vdlssg 的切镜/去重阈值。
-      options:
-        - label: 切镜阈值 (&S)
-          message: cut
-          entries:
-            - {label: 0.06 敏感, value: 0.06}
-            - {label: 0.12 默认, value: 0.12}
-            - {label: 0.20 保守, value: 0.2}
-            - {label: 0.35 很保守, value: 0.35}
-        - label: 去重阈值 (&U)
-          message: dup
-          entries:
-            - {label: 关闭, value: 0}
-            - {label: 0.005 默认, value: 0.005}
-            - {label: 0.01 更省, value: 0.01}
-    - id: vfg_native
-      label: VFG 帧生成 (&G)
-      packs: [vsdlssg, vs-aji, dev]
-      vf: playkit
-      target: k7f_multi
-      file: vs-plugins/vvfg.dll
-      params:
-        dll: vs-plugins/vvfg.dll
-        proxy_dir: vs-plugins/vfg
-      gpu: true
-      options:
-        - label: 切镜阈值 (&S)
-          message: cut
-          entries:
-            - {label: 0.06 敏感, value: 0.06}
-            - {label: 0.12 默认, value: 0.12}
-            - {label: 0.20 保守, value: 0.2}
-            - {label: 0.35 很保守, value: 0.35}
-        - label: 去重阈值 (&U)
-          message: dup
-          entries:
-            - {label: 关闭, value: 0}
-            - {label: 0.005 默认, value: 0.005}
-            - {label: 0.01 更省, value: 0.01}
-        # VFG 的模型档位（mode 0/1/2，对应 low/medium/high）；DLSS 侧没有这个键
-        - label: 模型档位 (&T)
-          message: mode
-          entries:
-            - {label: low (0), value: 0}
-            - {label: medium (1) 默认, value: 1}
-            - {label: high (2), value: 2}
+  entries: []
+  # 切回自维护 mpv（含 vf_playkit）时恢复以下两条：
+  #   - id: dlssg_native
+  #     label: DLSS-G 帧生成 (&D)
+  #     packs: [vsdlssg, vs-aji, dev]
+  #     vf: playkit
+  #     target: k7f_multi
+  #     file: vs-plugins/vdlssg.dll
+  #     params:
+  #       dll: vs-plugins/vdlssg.dll
+  #       proxy_dir: vs-plugins/dlss45
+  #     gpu: true
+  #     options: …（切镜阈值 / 去重阈值，见 git 历史）
+  #   - id: vfg_native
+  #     label: VFG 帧生成 (&G)
+  #     packs: [vsdlssg, vs-aji, dev]
+  #     vf: playkit
+  #     target: k7f_multi
+  #     file: vs-plugins/vvfg.dll
+  #     params:
+  #       dll: vs-plugins/vvfg.dll
+  #       proxy_dir: vs-plugins/vfg
+  #     gpu: true
   # 原生滤镜的日志开关：条目由 k7f_multi 在创建/改写 playkit 时注入 log=0/1，
   # 状态与倍率一起存在 ~~/_cache/k7f_multi.json。
   log:
@@ -212,9 +180,10 @@ native:
 
 # DLSS 超分段：menu.conf 里紧跟原生滤镜区的独立标记区
 # （# >>> playkit-config:sr / # <<< playkit-config:sr），只有启用了 dlssg 预设的包
-# 才生成。直接菜单只放「关闭 / 简单倍率」；目标写法由 vpy 侧按源尺寸折算成绝对
-# 像素，状态存在 ~~/_cache/k7f_multi.json，换片、重启都沿用。
-# sr_order（先超分还是先插帧）与「仅超分」属于参数，在「设置 (&V)」面板里改，
+# 才生成。直接菜单只放「关闭 / 简单倍率 / 仅超分 / 上限写法 / DLAA」；目标写法由 vpy 侧
+# 按源尺寸折算成绝对像素（上限语义，不拉伸），状态存在 ~~/_cache/k7f_multi.json，
+# 换片、重启都沿用。目标不大于源时 vpy 侧退回 DLAA（只锐化）。
+# sr_order（先超分还是先插帧）属于参数，在「设置 (&V)」面板里改，
 # 由 k7f_multi 注入当前 DLSS 链（vpypar 面板通过 script-message 转给它）。
 sr:
   section: DLSS 超分 (&U)
@@ -222,9 +191,20 @@ sr:
   target: k7f_multi
   # 超分只有 DLSS 引擎支持；没有 dlssg 预设的包整段不出现
   preset: dlssg
+  # 直接菜单按「目标分辨率高度」给档，不再写死倍率：
+  #   value 是 k7sfunc FRAMEGEN_SR_SIZE 认的上限写法，纯数字 = h:<n>（限高、宽随源比例，不拉伸）。
+  #   720/1080/1440/2160 对应 _SR_HEIGHTS 的档位；目标不大于源时 vpy 侧退回 DLAA（只锐化）。
+  #   「only」后缀 = 仅超分不插帧（vpy 侧 multi=1）；两轴上限用 w:/h: 写法（n 是高度）。
   entries:
-    - {label: "1.5× (&1)", value: "1.5x"}
-    - {label: "2× (&2)", value: "2x"}
+    - {label: "720p (&7)", value: "720"}
+    - {label: "1080p (&1)", value: "1080"}
+    - {label: "1440p (&4)", value: "1440"}
+    - {label: "2160p (&2)", value: "2160"}
+    - {label: "1080p 仅超分", value: "1080 only"}
+    - {label: "2160p 仅超分", value: "2160 only"}
+    - {label: "w:1920 上限", value: "w:1920"}
+    - {label: "h:1080,w:1920 上限", value: "h:1080,w:1920"}
+    - {label: "DLAA（只锐化）", value: "dlaa"}
 
 # 通用倍数段：menu.conf 里紧跟 VF 预设的独立标记区
 # （# >>> playkit-config:multi / # <<< playkit-config:multi）。
