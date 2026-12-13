@@ -314,6 +314,19 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def human_size(n: int) -> str:
+    """按 MiB/GiB（1024²）写大小，和 GitHub 资产列表与 Windows 资源管理器一致。
+
+    以前各处的日志用 1e6 算「MB」，与 GitHub 页面（按 1024²）相差约 5%，
+    发版说明照抄日志就会与资产列表打架，所以统一到这里。
+    """
+    if n >= 1 << 20:
+        if n < 1 << 30:
+            return f"{n / (1 << 20):.1f} MiB"
+        return f"{n / (1 << 30):.2f} GiB"
+    return f"{n} B"
+
+
 def remove_tree(path: Path) -> None:
     if path.exists():
         shutil.rmtree(path)

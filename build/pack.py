@@ -219,7 +219,7 @@ def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
     config.apply(stage, name)
     write_pack_info(stage, name, version, selected, archives, local_ids)
     verify_pack_stage(stage, selected, full=full, pack=name)
-    common.log(f"档位包 stage 完成: {stage} ({_tree_size(stage) / 1e6:.1f} MB)")
+    common.log(f"档位包 stage 完成: {stage} ({common.human_size(_tree_size(stage))})")
     return stage, selected
 
 

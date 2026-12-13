@@ -73,7 +73,7 @@ def zip_stage(stage: Path, out_dir: Path | None = None,
 
     digest = common.sha256_file(target)
     _write_checksum(target, digest)
-    common.log(f"归档完成: {target} ({target.stat().st_size / 1e6:.1f} MB)")
+    common.log(f"归档完成: {target} ({common.human_size(target.stat().st_size)})")
     common.log(f"SHA-256: {digest}")
     return target
 
@@ -87,7 +87,7 @@ def sevenzip_stage(stage: Path, out_dir: Path | None = None,
     sevenzip.create_archive(stage, target, flat=flat)
     digest = common.sha256_file(target)
     _write_checksum(target, digest)
-    common.log(f"归档完成: {target} ({target.stat().st_size / 1e6:.1f} MB)")
+    common.log(f"归档完成: {target} ({common.human_size(target.stat().st_size)})")
     common.log(f"SHA-256: {digest}")
     return target
 

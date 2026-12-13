@@ -482,5 +482,5 @@ def assemble(version: str, with_ids: list[str] | None = None,
     verify_stage_minimum(stage)
 
     size = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file())
-    common.log(f"stage 完成: {stage} ({size / 1e6:.1f} MB)")
+    common.log(f"stage 完成: {stage} ({common.human_size(size)})")
     return stage
