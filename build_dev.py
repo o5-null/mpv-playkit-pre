@@ -8,7 +8,7 @@
   * **K7sfunc 与邻近仓库**直接读磁盘工作区，不为未提交的改去 commit + push + 改 lock；
   * **mpv** 每次都从 mpv-src 重编（``build-mpv.sh`` 里 meson --reconfigure + ninja
     增量），不再看版本串是否变化——同一份 dirty 状态下反复改源码也要重编；
-  * **插件 DLL**（vs-dlssg 的四个引擎、vsaji）每次先就地重编，再覆盖包里的上游版本。
+  * **插件 DLL**（vs-fg 的四个引擎、vsaji）每次先就地重编，再覆盖包里的上游版本。
 
 产物布局::
 
@@ -62,11 +62,12 @@ MPV_LOCAL_ZIP = common.DIST_DIR / "mpv-x86_64-playkit-local.zip"
 MPV_SRC = common.ROOT.parent / "mpv-src"
 MPV_BUILD = MPV_SRC / "build-msys"
 
-# 本地插件源码（dev 每次从这两处重编 DLL）
-VS_DLSSG_SRC = common.ROOT.parent / "vs-dlssg"
+# 本地插件源码（dev 每次从这两处重编 DLL）。vs-fg 曾经叫 vs-dlssg，54c4357 改名后
+# 目录已搬走；这里留旧路径会让重编被静默跳过、包里混进旧 DLL。
+VS_FG_SRC = common.ROOT.parent / "vs-fg"
 VSAJI_SRC = common.ROOT.parent / "vsaji"
 
-# vs-dlssg\src\build.bat 一次编七个 DLL，包里只用这四个
+# vs-fg\src\build.bat 一次编七个 DLL，包里只用这四个
 FRAMEGEN_DLLS = ("vdlssg.dll", "vxessfg.dll", "vvfg.dll", "vfsr4.dll")
 
 
@@ -236,18 +237,18 @@ def _run_build(cmd: list[str], cwd: Path, what: str) -> bool:
 
 
 def compile_local_plugins() -> bool:
-    """强制重编本地插件 DLL：vs-dlssg 的四个引擎 DLL 与 vsaji.dll。
+    """强制重编本地插件 DLL：vs-fg 的四个引擎 DLL 与 vsaji.dll。
 
     仓库不存在就跳过（CI 或别的机器上没有这些源码）；仓库存在但编不过返回
     False，由调用方中止——dev 带着旧 DLL 往下走正是要避免的事。
     """
     ok = True
-    bat = VS_DLSSG_SRC / "src" / "build.bat"
+    bat = VS_FG_SRC / "src" / "build.bat"
     if bat.is_file():
         ok = _run_build(["cmd", "/c", str(bat)], bat.parent,
-                        "重编 vs-dlssg 插件 DLL") and ok
+                        "重编 vs-fg 插件 DLL") and ok
     else:
-        common.log(f"[dev] 跳过 vs-dlssg：{bat} 不存在")
+        common.log(f"[dev] 跳过 vs-fg：{bat} 不存在")
 
     ps1 = VSAJI_SRC / "scripts" / "build-plugin.ps1"
     shell = shutil.which("pwsh") or shutil.which("powershell")
@@ -273,7 +274,7 @@ def overlay_local_plugins(stage: Path) -> int:
     count = 0
     for name in FRAMEGEN_DLLS:
         target = stage / "vs-plugins" / name
-        src = VS_DLSSG_SRC / "bin" / name
+        src = VS_FG_SRC / "bin" / name
         if target.is_file() and src.is_file():
             common.copy_file(src, target)
             count += 1
@@ -473,7 +474,7 @@ def main(argv: list[str]) -> int:
                              "无 playkit 原生滤镜）；fork=本地 mpv-src 重编（含原生滤镜）；"
                              "cache=用缓存那份")
     parser.add_argument("--no-local-dlls", action="store_true",
-                        help="不重编 vs-dlssg / vsaji 的本地 DLL（默认每次都编）")
+                        help="不重编 vs-fg / vsaji 的本地 DLL（默认每次都编）")
     parser.add_argument("--keep-stage", action="store_true",
                         help="保留装配暂存目录（默认镜像到播放器后删除）")
     parser.add_argument("--player", metavar="DIR", default=str(DEFAULT_PLAYER_DIR),
@@ -484,7 +485,17 @@ def main(argv: list[str]) -> int:
                         help="改从本地工作区取源码的组件（可重复或逗号分隔）；"
                              "默认 k7sfunc；给 all = 所有能读工作区的组件；"
                              "给 none = 全部走 lock")
+    parser.add_argument("--local-dlls-only", action="store_true",
+                        help="只重编本地插件 DLL（vs-fg + vsaji）就退出，不装配/不打包")
     args = parser.parse_args(argv)
+
+    if args.local_dlls_only:
+        # 只做 cl 重编：编完即退，不碰 mpv/装配/播放器
+        common.log("[dev] --local-dlls-only：只重编 vs-fg / vsaji 的本地 DLL")
+        if not compile_local_plugins():
+            common.fail("[dev] 本地插件 DLL 重编失败；修好工具链再重试")
+        common.log("[dev] 本地插件 DLL 重编完成")
+        return 0
 
     known = common.pack_names()
     names = args.packs or known
@@ -516,7 +527,7 @@ def main(argv: list[str]) -> int:
 
     # 插件 DLL 也先重编：编不过就中止，绝不让旧 DLL 混进 dev 包
     if args.no_local_dlls:
-        common.log("[dev] --no-local-dlls：跳过 vs-dlssg / vsaji 的重编")
+        common.log("[dev] --no-local-dlls：跳过 vs-fg / vsaji 的重编")
     elif not compile_local_plugins():
         common.fail("[dev] 本地插件 DLL 重编失败；修好工具链，或加 --no-local-dlls "
                     "改用包里自带的上游版本")

@@ -262,21 +262,21 @@ INSTALLERS = {
 # ---------------------------------------------------------------- 桥版 DLL 覆盖
 
 # 上游 vs-framegen 发行包里的 vvfg/vdlssg 是 VS-only 插件，只导出
-# VapourSynthPluginInit2；mpv 的 playkit 滤镜要的是 vs-dlssg 编出来的同一份
-# DLL（额外导出 vdlssg_bridge_*）。本地有 vs-dlssg 构建产物时用它覆盖，
+# VapourSynthPluginInit2；mpv 的 playkit 滤镜要的是 vs-fg 编出来的同一份
+# DLL（额外导出 vdlssg_bridge_*）。本地有 vs-fg 构建产物时用它覆盖，
 # 否则打出来的包里 vf_playkit 会直接报 "does not export the bridge ABI"。
 BRIDGE_DLLS = ("vvfg.dll", "vdlssg.dll")
 BRIDGE_EXPORT_TOKEN = b"vdlssg_bridge_query"
 
 
 def overlay_bridge_dlls(stage: Path) -> None:
-    """用本机 vs-dlssg 的桥版 DLL 覆盖 vs-plugins 里的 VS-only 版本。
+    """用本机 vs-fg 的桥版 DLL 覆盖 vs-plugins 里的 VS-only 版本。
 
-    源目录默认是 <工作区>/vs-dlssg/bin，可用 PLAYKIT_BRIDGE_DIR 覆盖；
+    源目录默认是 <工作区>/vs-fg/bin，可用 PLAYKIT_BRIDGE_DIR 覆盖；
     找不到时只警告（CI 上没有这个仓库），不会让打包失败。
     """
     raw = os.environ.get("PLAYKIT_BRIDGE_DIR")
-    src_dir = Path(raw) if raw else common.ROOT.parent / "vs-dlssg" / "bin"
+    src_dir = Path(raw) if raw else common.ROOT.parent / "vs-fg" / "bin"
     if not src_dir.is_dir():
         common.log(f"[bridge] 跳过桥版 DLL：{src_dir} 不存在"
                    "（包里的 vvfg/vdlssg 将是上游 VS-only 版本，原生滤镜不可用）")
@@ -288,7 +288,7 @@ def overlay_bridge_dlls(stage: Path) -> None:
             continue
         if BRIDGE_EXPORT_TOKEN not in src.read_bytes():
             common.fail(f"[bridge] {src} 不含 vdlssg_bridge_* 导出，不是桥版 DLL；"
-                        "先跑 vs-dlssg/src/build.bat 再打包")
+                        "先跑 vs-fg/src/build.bat 再打包")
         target = stage / "vs-plugins" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         common.copy_file(src, target)

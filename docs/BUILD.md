@@ -110,10 +110,12 @@ uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
   `--mpv-source fork` 才走 `build-mpv.sh` 从 `mpv-src` 重编、`package_windows.py` 出
   `dist\mpv-x86_64-playkit-local.zip` 并通过 `PLAYKIT_MPV_ARCHIVE` 交给装配（`native` 段为空，
   原生滤镜菜单不出）。两种来源都不改 lock。`--no-mpv` 保留为 `--mpv-source cache` 的旧写法。
-- **插件 DLL 强制重编**：`vs-dlssg\src\build.bat`（vdlssg / vxessfg / vvfg / vfsr4）
+- **插件 DLL 强制重编**：`vs-fg\src\build.bat`（vdlssg / vxessfg / vvfg / vfsr4）
   和 `vsaji\scripts\build-plugin.ps1`（`out\vsaji.dll`）在装配前先就地重编，编完覆盖
   stage 里 `vs-plugins\` 与 `vs-plugins\aji\` / `vapoursynth\plugins\` 的上游版本；
   仓库不存在才跳过，仓库在而编译失败一律中止。`--no-local-dlls` 跳过这一步。
+  只想验证插件编得过，可用 `mpv-playkit-build.bat x` / `cl`（等价
+  `build_dev.py --local-dlls-only`，只重编 DLL 不装配）。
 - **产物直接铺到 `dev\mpv`**：装配先落在 `.work\dev-stage\<包名>\`，校验通过后按
   stage 内容整体镜像覆盖工作区根下的 `dev\mpv`（默认路径，`--player DIR` 可换，
   `--no-player` 不碰播放器），镜像完删掉暂存目录（`--keep-stage` 保留）。
