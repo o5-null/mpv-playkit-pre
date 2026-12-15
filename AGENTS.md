@@ -3,6 +3,19 @@
 `mpv-playkit-pre`：构建 Windows x64 便携 mpv **预览包**（不是 mpv 本体，也不是配置仓库）。
 产物是解压即用的目录 + 确定性 zip，只通过 GitHub Actions artifact 交付，**不发 release、不推 tag**。
 
+## mpv 来源与原生滤镜（现状，2026-12）
+
+- **mpv 组件 = 官方 shinchiro 构建**（`shinchiro/mpv-winbuild-cmake` release 的平铺 7z，含
+  `vf vapoursynth`；`sources.lock.json` 的 `mpv` 条目 `track: true` 跟随上游、不校 sha256）。
+  自维护 mpv（`..\mpv-src` fork + `vf_playkit` 原生滤镜）**已舍弃**，不要再按旧流程编 mpv。
+- `manifests/config.yml` 的 `native.entries: []`：原生滤镜（`playkit`）菜单整段不出；
+  注释里保留了切回自维护 mpv 时的两条示例条目。`build_dev.py` 的 `--mpv-source fork`
+  只是退回本地 `mpv-src` 重编的退路，不是主线。
+- CPU/GPU 两条帧路径与两份本地播放器（`..\dev\mpv` CPU 主线 / `..\vk-interop\dev\mpv-playkit-resident`
+  GPU 互操作）的定义见根 `..\AGENT.md`；本仓库的 `vsdlssg` 档位包对应 CPU 主线 `..\dev\mpv`。
+- 本地 `..\dev\mpv` 由 `mpv-playkit-build.bat d vsdlssg --no-archive` 镜像覆盖，之后跑 `..\dev\sync.cmd`
+  同步 k7sfunc 工作树；GPU 驻留包由 `..\vk-interop\build.ps1` 维护，不归本仓库管。
+
 ## 目录职责
 
 | 路径 | 说明 |

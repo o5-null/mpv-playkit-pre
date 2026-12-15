@@ -7,10 +7,10 @@
 且明确不支持自更新。
 
 所以本仓库的做法是：**把"配置"当上游同步，把"打包"当自己的活**。
-mpv 用**我们自行维护的构建**：源码是 [o5-null/mpv](https://github.com/o5-null/mpv) 的 fork
-（带 `vf_playkit` 帧倍增滤镜），产物是该仓库 release 上的平铺 zip（`mpv.exe` / `mpv.com`
-加 MSYS2 CLANG64 的动态依赖闭包），打包脚本与 CI 在 `mpv-src/scripts/package_windows.py`
-与 `mpv-src/.github/workflows/playkit-windows.yml`。
+mpv 用**官方 shinchiro 构建**（shinchiro/mpv-winbuild-cmake release 的平铺 7z，含
+`vf vapoursynth`；`sources.lock.json` 的 `mpv` 组件按 `track: true` 跟随上游、不校 sha256）。
+自维护 mpv（`mpv-src` fork + `vf_playkit` 原生滤镜）已舍弃：`manifests/config.yml` 的
+`native.entries: []`，原生滤镜菜单整段不出。
 Python 与 VapourSynth 运行时用各自的官方件（python.org embed zip + PyPI wheel），
 K7sfunc 用自维护 fork 的源码树——全部按 SHA-256 钉住。
 
@@ -106,13 +106,10 @@ uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
   `walk` 组件按 `{path, target}` 的 glob 展开。其余组件照 lock 走缓存。
   `BUILD_INFO.json` 里这些组件记 `version: "local"` + `local_workspace: true`，
   不会被误当成发布版本。
-- **mpv 强制重编**：每次 dev 都跑 `build-mpv.sh`（`meson setup --reconfigure` + `ninja`
-  增量，没改动时几秒），不再按 `dist\.mpv-local-revision` 戳记或 zip 注释里的版本串
-  跳过——`git describe --dirty` 在同一份 dirty 状态下不会变，靠它判断会把反复改动的
-  `mpv-src` 当成已编。成功后 `package_windows.py` 出
-  `dist\mpv-x86_64-playkit-local.zip` 并通过 `PLAYKIT_MPV_ARCHIVE` 交给装配，
-  **不改 lock**（lock 的 sha256 只代表已发布资产）。编译失败直接中止；`--no-mpv`
-  才退回下载缓存里的 mpv。
+- **mpv 来源**：默认走官方 shinchiro 构建（`cache`/`official`，用缓存或 lock 里的 7z）；
+  `--mpv-source fork` 才走 `build-mpv.sh` 从 `mpv-src` 重编、`package_windows.py` 出
+  `dist\mpv-x86_64-playkit-local.zip` 并通过 `PLAYKIT_MPV_ARCHIVE` 交给装配（`native` 段为空，
+  原生滤镜菜单不出）。两种来源都不改 lock。`--no-mpv` 保留为 `--mpv-source cache` 的旧写法。
 - **插件 DLL 强制重编**：`vs-dlssg\src\build.bat`（vdlssg / vxessfg / vvfg / vfsr4）
   和 `vsaji\scripts\build-plugin.ps1`（`out\vsaji.dll`）在装配前先就地重编，编完覆盖
   stage 里 `vs-plugins\` 与 `vs-plugins\aji\` / `vapoursynth\plugins\` 的上游版本；
@@ -235,21 +232,21 @@ python -m build verify --stage dist/stage/<...> --pack vsdlssg
 
 **mpv（最常见）**
 
-mpv 是我们自己的构建，换版本 = 换 `mpv-src` 的 tag/提交，重新出包：
+主线用**官方 shinchiro 构建**（`shinchiro/mpv-winbuild-cmake` release 的平铺 7z：
+`mpv-x86_64-<日期>-git-<短哈希>.7z`，含 `vf vapoursynth`；`sources.lock.json` 的 `mpv` 组件
+`track: true` 跟随上游、不校 sha256）。换版本 = 改 lock 的 `mpv` 条目：
 
 ```bash
-# 1) 首选：推 tag，让 playkit-windows.yml 在 CI 里编译、出包并发 release
-git tag -a playkit-20261001 -m "playkit build 20261001" && git push fork playkit-20261001
-# 备用：本地编好后自己出包（CI 不可用时）
-pwsh scripts\package_windows.py --out .\mpv-x86_64-playkit-20261001.zip --version 20261001
-gh release create playkit-20261001 .\mpv-x86_64-playkit-20261001.zip -R o5-null/mpv
-# 2) 两条路产出的资产名一致：mpv-x86_64-playkit-<版本>.zip
-# 3) 钉住（资产已上传就让它自己下；还没上传就加 --file 用本地产物算哈希）
-python -m build.pin --id mpv --version 20261001 \
-  --url https://github.com/o5-null/mpv/releases/download/playkit-20261001/mpv-x86_64-playkit-20261001.zip
-# 4) 完整验证
+# 找到新的 shinchiro release 资产后 pin（track 组件不校验 sha256）
+python -m build.pin --id mpv --version 20261210-gafd386480 \
+  --url https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-20261210-git-afd386480c.7z
+# 完整验证
 python -m build all
 ```
+
+自维护 mpv（`mpv-src` fork + `vf_playkit` 原生滤镜）已舍弃，`manifests/config.yml` 的
+`native.entries: []`；`build_dev.py` 仍保留 `--mpv-source fork`（本地 `mpv-src` 重编，含原生滤镜）
+作为切回自维护构建的退路，不是主线路径。
 
 mpv 的 zip 只带 mpv.exe / mpv.com / 动态依赖闭包，**不含 VapourSynth 运行库**：`vf vapoursynth`
 在运行时才去加载 `vsscript.dll`，这些文件由包里 `vapoursynth` 组件（whl）复制到包根，所以单独解压
