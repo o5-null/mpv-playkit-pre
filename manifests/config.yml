@@ -18,7 +18,7 @@ schema: 1
 # 预设表：顺序即生成顺序。key 不可重复；同一个 vpy 可以出现在多个预设里
 # （例如"只补帧"与"补帧+超分+时序"共用 MEMC_RIFE_AJI.vpy），但同一组 vpys 只出现一次。
 # label 写法固定为 `预设 <层> <引擎> <倍率>[ (渠道)]`：外置引擎包才写渠道后缀，
-# vs-framegen 五引擎写 (DLC-vsFG)、vsaji 叠加写 (AJI)，内置 MVTools 不写。显示名与
+# vs-framegen 七引擎写 (DLC-vsFG)、vsaji 叠加写 (AJI)，内置 MVTools 不写。显示名与
 # 代码标识的对照规则见根 AGENT.md「文案与术语（全局）」：渠道名只有一个，不要写部署状态。
 # requires 只用于解释"为什么这个包没启用"，会写进被注释掉的行里。
 presets:
@@ -30,6 +30,8 @@ presets:
 
   # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr / vanrvk）
   # 由 manifests/packs/vsdlssg.yml 装进 vs-plugins/，其他包不可用。
+  # vs-framegen 0.5.0 新增的 FlyHigh（vflyhigh）与 LSFG（vlsfg）引擎：插件 DLL 与引擎包都不随
+  # release 附件分发（引擎包由用户自备），本仓库的档位包没有它们，故不在此登记预设。
   - id: dlssg
     key: "*"
     vpy: vs/MEMC_DLSSG_NV.vpy
@@ -217,7 +219,8 @@ multi:
 # （# >>> playkit-config:vpypar / # <<< playkit-config:vpypar），
 # input_uosc.conf 里紧跟 VS 预设（那个按键打开同一个面板）。
 # 面板由 k7f_vpypar.lua 用 input.select 画：它按当前 vf 链里的补帧脚本自动切换参数表
-# （DLSS-G / XeSS-FG / VFG / FSR4 / ANR 各一份），改动写进 vf 的 user-data 后重建滤镜；
+# （DLSS-G / XeSS-FG / VFG / FSR4 / ANR / FlyHigh / LSFG 各一份；LSFG 面板只管倍率，
+# lsfg_* 专属参数只在 MEMC_LSFG.vpy 用户选项里），改动写进 vf 的 user-data 后重建滤镜；
 # 参数存在 ~~/_cache/k7f_vpypar.json，重启后沿用。
 # 与 multi 一样，只在"本包启用了会读 user-data 的预设"时生成。
 vpypar:
