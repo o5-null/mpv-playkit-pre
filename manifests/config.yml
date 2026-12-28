@@ -11,6 +11,10 @@
 #   3. 生成通用倍数区与补帧参数面板的入口（playkit-config:multi / :vpypar），
 #      它们只在启用了帧生成预设的包里出现；
 #   4. 按各包启用的预设裁剪 portable_config/vs/*.vpy——没启用的预设，vpy 不进包。
+#      另外 vs/ 里正文调用 k7f.FRAMEGEN_VPY / k7f.AJI_VPY、且 `### 依赖：` 的
+#      vs-plugins 插件 DLL 已装进 stage 的 k7sfunc 模板，若没在本表 presets 登记，
+#      由 build/config.py 自动发现并追加到预设表末尾（标签见 AUTO_LABELS，按键从
+#      空闲单键池 AUTO_KEYS 分配，与已启用预设同名的入口不重复生成）。
 #
 # 生成器是 build/config.py；改配置优先改这里，不要直接改标记区里的内容。
 schema: 1
@@ -28,10 +32,10 @@ presets:
     label: 预设 补帧 MVTools_快速
     requires: mvtools
 
-  # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr / vanrvk）
-  # 由 manifests/packs/vsdlssg.yml 装进 vs-plugins/，其他包不可用。
-  # vs-framegen 0.5.0 新增的 FlyHigh（vflyhigh）与 LSFG（vlsfg）引擎：插件 DLL 与引擎包都不随
-  # release 附件分发（引擎包由用户自备），本仓库的档位包没有它们，故不在此登记预设。
+  # 下面是 vs-dlssg 的帧生成引擎，插件（vdlssg / vxessfg / vvfg / vfsr4 / vanr / vanrvk /
+  # vflyhigh / vlsfg）与引擎包由 manifests/packs/vsdlssg.yml 装进 vs-plugins/，其他包不可用。
+  # vs-framegen 0.6.0 起 FlyHigh（vflyhigh）与 LSFG 3.1/4.0（vlsfg）随 release 附件分发，
+  # 预设在这里手工登记以固定按键与顺序；build/config.py 的自动发现仍作为未来新增模板的兜底。
   - id: dlssg
     key: "*"
     vpy: vs/MEMC_DLSSG_NV.vpy
@@ -43,8 +47,8 @@ presets:
   - id: xessfg
     key: "("
     vpy: vs/MEMC_XESSFG_NV.vpy
-    label: 预设 补帧 XeSS-FG 2-4× (DLC-vsFG)
-    requires: vsdlssg 引擎 vxessfg
+    label: 预设 补帧 XeSS-FG 2-6× (DLC-vsFG)
+    requires: vsdlssg 引擎 vxessfg（sm86 2-4× / xemfg 2-6×）
     multi: true
     gpu: true
 
@@ -68,13 +72,40 @@ presets:
   # 分发，本仓库的档位包会把引擎包装到 vs-plugins\anr\（nr_fg.ini 必须在该目录）。
   # 上游引擎包不带 LICENSE/NOTICE，再分发要自行确认授权。没有引擎包时预设会在控制台报
   # vanr: no Apex Neural Rendering provider，属于缺件降级而不是崩溃。
-  # 标签与其它五个引擎渠道一致写 (DLC-vsFG)：引擎包是否随包是部署事实（见 requires），
+  # 标签与其它引擎一致写 (DLC-vsFG)：引擎包是否随包是部署事实（见 requires），
   # 不是渠道名；规则见根 AGENT.md「文案与术语（全局）」。
   - id: anr
     key: "["
     vpy: vs/MEMC_ANR.vpy
     label: 预设 补帧 ANR 2-6× (DLC-vsFG)
     requires: ANR 引擎包（随包，vs-plugins\anr）
+    multi: true
+    gpu: true
+
+  # FlyHigh / LSFG 自 vs-framegen 0.6.0 起随 release 附件分发，由 vsdlssg 档位包安装到
+  # vs-plugins\flyhigh 与 vs-plugins\lsfg。LSFG 只保留 3.1 与 4.0 两个模板（无通用 MEMC_LSFG）。
+  # 按键沿用自动发现原本会分配的 a / b / d（空闲单键池 AUTO_KEYS 前三个）。
+  - id: flyhigh
+    key: "a"
+    vpy: vs/MEMC_FLYHIGH.vpy
+    label: 预设 补帧 FlyHigh 2-8× (DLC-vsFG)
+    requires: FlyHigh 引擎包（随包，vs-plugins\flyhigh）
+    multi: true
+    gpu: true
+
+  - id: lsfg_3.1
+    key: "b"
+    vpy: vs/MEMC_LSFG_3.1.vpy
+    label: 预设 补帧 LSFG 3.1 2-8× (DLC-vsFG)
+    requires: LSFG 引擎包（随包，vs-plugins\lsfg）
+    multi: true
+    gpu: true
+
+  - id: lsfg_4.0
+    key: "d"
+    vpy: vs/MEMC_LSFG_4.0.vpy
+    label: 预设 补帧 LSFG 4.0 2-8× (DLC-vsFG)
+    requires: LSFG 引擎包（随包，vs-plugins\lsfg）
     multi: true
     gpu: true
 
@@ -219,8 +250,8 @@ multi:
 # （# >>> playkit-config:vpypar / # <<< playkit-config:vpypar），
 # input_uosc.conf 里紧跟 VS 预设（那个按键打开同一个面板）。
 # 面板由 k7f_vpypar.lua 用 input.select 画：它按当前 vf 链里的补帧脚本自动切换参数表
-# （DLSS-G / XeSS-FG / VFG / FSR4 / ANR / FlyHigh / LSFG 各一份；LSFG 面板只管倍率，
-# lsfg_* 专属参数只在 MEMC_LSFG.vpy 用户选项里），改动写进 vf 的 user-data 后重建滤镜；
+# （DLSS-G / XeSS-FG / VFG / FSR4 / ANR / FlyHigh 各一份；LSFG 面板只管倍率，
+# lsfg_* 专属参数只在 MEMC_LSFG_3.1.vpy / MEMC_LSFG_4.0.vpy 用户选项里），改动写进 vf 的 user-data 后重建滤镜；
 # 参数存在 ~~/_cache/k7f_vpypar.json，重启后沿用。
 # 与 multi 一样，只在"本包启用了会读 user-data 的预设"时生成。
 vpypar:
@@ -245,6 +276,9 @@ packs:
       - vfg
       - fsr4
       - anr
+      - flyhigh
+      - lsfg_3.1
+      - lsfg_4.0
 
   # aji 档（全量包）：vsdlssg 的全部预设 + aji 三层叠加/超分/时序。
   # 帧生成引擎运行时与 aji 运行时/模型都由 manifests/packs/vs-aji.yml 装配。
@@ -256,6 +290,9 @@ packs:
       - vfg
       - fsr4
       - anr
+      - flyhigh
+      - lsfg_3.1
+      - lsfg_4.0
       - aji_rife
       - aji_upscale
       - aji_tfix
@@ -271,6 +308,9 @@ packs:
       - vfg
       - fsr4
       - anr
+      - flyhigh
+      - lsfg_3.1
+      - lsfg_4.0
       - aji_rife
       - aji_upscale
       - aji_tfix

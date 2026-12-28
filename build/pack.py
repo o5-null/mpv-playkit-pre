@@ -127,7 +127,8 @@ def write_pack_info(stage: Path, name: str, version: str, selected: list[dict],
 
 
 def verify_pack_stage(stage: Path, selected: list[dict] | None = None,
-                      full: bool = False, pack: str | None = None) -> None:
+                      full: bool = False, pack: str | None = None,
+                      check_config: bool = True, final: bool = True) -> None:
     """stage 侧校验：禁止项、组件声明的 provides、非空。
 
     full=True 时 stage 就是完整播放器包，基础包的必需项由 verify.check_stage 负责，
@@ -137,7 +138,7 @@ def verify_pack_stage(stage: Path, selected: list[dict] | None = None,
         common.fail(f"档位包 stage 不存在: {stage}")
     if full:
         from . import verify  # 避免循环导入
-        verify.check_stage(stage, pack)
+        verify.check_stage(stage, pack, check_config=check_config, final=final)
     else:
         for rel in FORBIDDEN_REL:
             if (stage / rel).exists():
@@ -177,11 +178,13 @@ def verify_pack_stage(stage: Path, selected: list[dict] | None = None,
 def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
                   without_ids: list[str] | None = None,
                   stage_root: Path | None = None,
-                  local_ids: list[str] | None = None) -> tuple[Path, list[dict]]:
+                  local_ids: list[str] | None = None,
+                  config_final: bool = True) -> tuple[Path, list[dict]]:
     """下载并装配档位包 stage（不打包）。全量包先装基础包，再叠本档组件。
 
     stage_root 换掉 stage 根（build dev 用它把中间目录放进出包目录），
     local_ids 指定改读本地工作区的组件（基础装配里已经装好，这里不重复装）。
+    config_final=False 时配置裁剪推迟到调用方（dev 本地 DLL 覆盖完之后再 apply）。
     """
     from .assemble import assemble
 
@@ -197,7 +200,8 @@ def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
     # 全量包：基础包装进同一个 stage（assemble 自己会清目录，所以传 stage 而不是先建）
     # 同时把本档包名交给配置清单，否则基础包会按 base 把本档的 vpy 裁掉。
     if full:
-        assemble(version, stage=stage, pack=name, local_ids=local_ids)
+        assemble(version, stage=stage, pack=name, local_ids=local_ids,
+                 config_final=config_final)
 
     archives = fetch.fetch_all(selected, local_ids=local_ids)
     # 基础装配（assemble）已按本地规则装过这些组件；这里不再用 lock 版本重装一遍，
@@ -216,9 +220,11 @@ def assemble_pack(name: str, version: str, with_ids: list[str] | None = None,
         INSTALLERS[comp["kind"]](stage, comp, archives[comp["id"]])
         run_post_steps(stage, comp)
     # 本档组件装完后再生成一次：组件也可能带来 vpy（如 k7sfunc 的引擎脚本）
-    config.apply(stage, name)
+    config.apply(stage, name, final=config_final)
     write_pack_info(stage, name, version, selected, archives, local_ids)
-    verify_pack_stage(stage, selected, full=full, pack=name)
+    # config_final=False 时配置还没做最终裁剪（等本地 DLL 覆盖后再 apply），
+    # 校验必须沿用同一口径，否则会把刻意保留的模板 vpy 当成多余文件。
+    verify_pack_stage(stage, selected, full=full, pack=name, final=config_final)
     common.log(f"档位包 stage 完成: {stage} ({common.human_size(_tree_size(stage))})")
     return stage, selected
 

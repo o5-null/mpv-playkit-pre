@@ -807,3 +807,71 @@
   `vkpin_e2e.py`（旧记录 LUID 不盲选）、`vkpin_host.py` / 直接设 `VS_D3D11_DEVICE_UUID`
   与 `_LUID` 两种形态均为 `vulkan uuid = 15c5…`（10G 卡）PASS，日志
   `[vpy] Vulkan 选卡：跟随 mpv VO（VS_D3D11_DEVICE_UUID） → idx 1`。
+
+## 48. 配置生成自动发现可用的 k7sfunc 模板（2026-12-28）
+
+- **问题**：CPU 档位包只写入 `manifests/config.yml` 手工登记的预设。k7sfunc fork 的
+  `mpv/portable_config/vs` 里新增的模板（0.5.0 的 FlyHigh / LSFG 3.1 / LSFG 4.0 等）必须
+  先在清单登记才会进 `vs/` 和菜单；本地 `dev\mpv` 已经装了 vflyhigh.dll / vlsfg.dll 与
+  引擎运行时，菜单里却没有对应入口。0.6.0 起 FlyHigh / LSFG 随 release 附件分发，因此
+  这三个模板已改为在清单手工登记（见第 49 条），自动发现保留为未来新增模板的兜底。
+- **决策**：`build/config.py` 新增自动发现（`discover_presets` / `effective_config`）：
+  - 候选：stage `portable_config/vs/*.vpy` 中正文调用 `k7f.FRAMEGEN_VPY(` 或
+    `k7f.AJI_VPY(` 的模板（旧 mpv-lazy vpy 不含该调用），排除需要 user-data 的
+    `MIX_AJI.vpy`；
+  - 跳过清单 presets（不论启用与否）已引用的 vpy；依赖检查解析 `### 依赖：` 行的
+    `vs-plugins\*.dll`，按 basename 在 `vs-plugins/` 与
+    `Lib/site-packages/vapoursynth/plugins/` 下递归查找（`vsaji.dll` 实际在
+    `vs-plugins/aji/`，不能按声明路径硬拼）；
+  - 标签取 `AUTO_LABELS`（未登记的兜底 `预设 <文件名>`），与包内已启用预设同名时跳过
+    （vs-aji 的面板预设已覆盖 补帧 RIFE-AJI / 超分 AJI / 时序 AJI，直接模板不重复上菜单）；
+  - 按键从基准 `input_uosc.conf` 空闲单键池 `AUTO_KEYS`（21 个未被占用的单字符键）依次分配；
+  - 自动预设带 `multi: true`（仅 FRAMEGEN_VPY 模板）与 `gpu: true`，`multi_on`/`vpypar_on`
+    随启用集合重新计算；
+  - 菜单顺序：`_merge_auto` 按标签里的层（`LAYER_ORDER`：补帧 / 超分 / 时序 / 叠加）把
+    自动预设插进同层预设组，插在第一个「层序更靠后」或「同层且属于面板预设（panel_set）」
+    的已启用预设之前，不再追加到菜单末尾（FlyHigh / LSFG 3.1 / LSFG 4.0 排在 ANR 之后、
+    RIFE-AJI 面板预设之前）；层名认不出的兜底标签才追加到末尾。
+  - 装配顺序：`apply`/`check` 增加 `final` 参数。全量包在 `assemble` 装完基础组件时以
+    `final=False` 生成配置（保留所有 k7sfunc 模板不裁），`pack.assemble_pack` 装完档位
+    组件后最终 apply；`build_dev` 在 `--vsfg-source local` 时把 `config_final=False` 传下去，
+    等 `overlay_local_plugins` / `overlay_local_vsfg` 覆盖完本地 DLL 与运行时后再最终 apply。
+    `regress` 改用 `effective_config(stage, pack)`，与菜单/校验看到同一份预设表；
+    `verify.check_stage` / `verify_pack_stage` 也透传 `final`，`assemble_pack` 在
+    `config_final=False` 时用 `final=False` 做中间校验（否则会把刻意保留的模板 vpy
+    当成"多余文件"报错）。
+- **原因**：新增模板不该要求先改清单；可用性以插件 DLL 是否真在 stage 里为准。0.5.0 时期
+  release 没有 vflyhigh/vlsfg/vsaji，因此 vsdlssg / vs-aji 不生成也不留模板文件，dev 本地
+  DLL 装齐后 FlyHigh / LSFG 3.1 / LSFG 4.0 自动出现在补帧组里；0.6.0 起 release 已带
+  vflyhigh/vlsfg 与引擎包，故改由清单固定登记，不再依赖自动发现。
+- **代价**：自动预设的按键（a/b/d…）不固定，取决于当次发现的模板集合与排序；需要固定
+  按键/顺序/特殊面板行为（如 aji 面板预设）仍要在 `manifests/config.yml` 手工登记。
+  LSFG 只保留 3.1 / 4.0 两个加速预设（k7sfunc fork 已删除通用 `MEMC_LSFG.vpy`，叠加面板
+  的 `vlsfg` 默认参数改挂 `MEMC_LSFG_3.1.vpy`）。
+  模板依赖解析只认 `### 依赖：` 第一行里的 `vs-plugins\*.dll`，引擎包是否随包不在发现时
+  判断（缺引擎由 vpy 运行时提示/报错）。全量包 / dev 装配多了 `final` 参数的传递，调用方
+  必须记得在 DLL 装齐后再最终 apply。
+- **验证**：假 stage 场景（release vsdlssg / release vs-aji / dev 本地含 vflyhigh+vlsfg /
+  中间 `final=False` 保留模板后最终裁剪）全部通过；`dev/mpv` 重新构建后菜单出现
+  FlyHigh / LSFG 3.1 / LSFG 4.0 3 个条目（排在 ANR 后、RIFE-AJI 前）且 `config.check` 通过。
+
+## 49. 同步 vs-framegen 0.6.0：FlyHigh/LSFG 进档位包与 XeSS/ANR 新参数（2026-12-28）
+
+- **变更**：vs-framegen 0.6.0 的附件新增 `vflyhigh.dll` / `vlsfg.dll`、`vs-plugins/flyhigh/`
+  与 `vs-plugins/lsfg/`（含 `lsfg-vk.dll`、`Lossless.dll`），以及 `vs-plugins/xessfg/RTXMFG-XeSS/`
+  三个文件；根目录仍带 `dlssg_kernels.cubin` / `vsgpu_kernels.cubin` / `cuda_flow_kernels.cubin`。
+  - 基础组件 `vs-framegen-dlls` 继续只装四个核心 DLL（vdlssg/vxessfg/vvfg/vfsr4）与三个 cubin，
+    排除新增的 flyhigh/lsfg 目录及 vflyhigh/vlsfg DLL；`vsdlssg` 与 `vs-aji` 的
+    `engine-framegen` 组件把七套引擎运行时与 ANR/FlyHigh/LSFG 插件装进 `vs-plugins/`。
+  - `manifests/config.yml` 手工登记 `flyhigh`（key `a`）、`lsfg_3.1`（`b`）、`lsfg_4.0`（`d`）
+    三个预设，加入 vsdlssg / vs-aji / dev 的 enable；XeSS-FG 标签改为 2-6×（sm86 2-4× /
+    xemfg 2-6×）。`build/config.py` 的自动发现仍保留，作为后续新增模板的兜底。
+  - k7sfunc 侧同步：XeSS-FG 增加 `provider` / `xemfg_*` 参数与 2-6× 上限，ANR 增加 `anr_flow`
+    （nvof/cuda/off），LSFG 只保留 3.1/4.0 模板并接入 0.6.0 官方 lsfg-vk 管线/GPU 驻留。
+- **原因**：0.6.0 之前 FlyHigh/LSFG 是用户自备引擎，档位包不能装也不能在菜单提供入口；
+  0.6.0 附件已自带，若继续依赖自动发现会出现“按键不固定、标签/顺序不受控”，且
+  `build_dev` 的 dev 覆盖逻辑仍假设 release 没有这两个引擎。手工登记后发行包和 dev 一致，
+  自动发现只负责未来新引擎。
+- **代价**：新增引擎模板时需要同时在 `manifests/config.yml`、`manifests/components.yml`、
+  `manifests/packs/*.yml` 登记；仅改 k7sfunc 模板不会自动出现在 release 菜单里（这是
+  0.6.0 后的预期行为）。

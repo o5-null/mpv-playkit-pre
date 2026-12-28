@@ -22,7 +22,8 @@ FORBIDDEN_ROOT_NAMES = ("Include", "Libs", "tools", "python3t.dll", "python.cat"
                         "build-details.json", "sdk", "vsgenstubs4", "7z.exe", "get-pip.py")
 
 
-def check_stage(stage: Path, pack: str | None = None) -> None:
+def check_stage(stage: Path, pack: str | None = None, *, check_config: bool = True,
+                final: bool = True) -> None:
     if not stage.is_dir():
         common.fail(f"stage 目录不存在: {stage}（先跑 python -m build assemble）")
     missing = [rel for rel in (
@@ -70,7 +71,10 @@ def check_stage(stage: Path, pack: str | None = None) -> None:
             common.fail(f"BUILD_INFO.json 缺少 {key}（产物无法追溯）")
 
     # 配置清单：标记区、启用的 vpy 与实际的 vs/ 内容必须一致
-    config.check(stage, pack)
+    # （interop 模式用 resident 模板的配置，不走基准配置的标记校验，check_config=False；
+    #   final=False 用于配置裁剪推迟到本地 DLL 覆盖之后的 dev 装配，允许保留全部模板 vpy）
+    if check_config:
+        config.check(stage, pack, final=final)
 
 
 def _check_dir_entries(names: list[str]) -> None:

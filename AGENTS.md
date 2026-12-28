@@ -13,14 +13,14 @@
   只是退回本地 `mpv-src` 重编的退路，不是主线。
 - CPU/GPU 两条帧路径与两份本地播放器（`..\dev\mpv` CPU 主线 / `..\vk-interop\dev\mpv-playkit-resident`
   GPU 互操作）的定义见根 `..\AGENT.md`；本仓库的 `vsdlssg` 档位包对应 CPU 主线 `..\dev\mpv`。
-- 本地 `..\dev\mpv` 由 `mpv-playkit-build.bat d vsdlssg --no-archive` 镜像覆盖，之后跑 `..\dev\sync.cmd`
+- 本地 `..\dev\mpv` 由 `mpv-playkit-build.bat d vsdlssg` 镜像覆盖，之后跑 `..\dev\sync.cmd`
   同步 k7sfunc 工作树；GPU 驻留包由 `..\vk-interop\build.ps1` 维护，不归本仓库管。
 
 ## 目录职责
 
 | 路径 | 说明 |
 | --- | --- |
-| `build/` | 打包链本体（本仓库唯一自己写的代码）：`__main__` 入口、fetch/assemble/smoke/regress/package/verify/sync/pin、`pack.py` 打拓展包、`config.py` 按清单生成配置 |
+| `build/` | 打包链本体（本仓库唯一自己写的代码）：`__main__` 入口、fetch/assemble/smoke/regress/package/verify/sync/pin、`pack.py` 打拓展包、`config.py` 按清单生成配置并自动发现可用的 k7sfunc 模板 |
 | `manifests/components.yml` | 组件**规则**（kind / 装到哪 / exclude / paths / license），不含版本号 |
 | `manifests/packs/*.yml` | 档位包的组件清单（`full: true` 为全量包，否则是补丁包）；版本同样进 lock，键是 `<pack>/<id>` |
 | `manifests/config.yml` | **配置清单**：VF 预设表（按键 / vpy / 名称 / 依赖）+ 每个档位包启用哪几个预设 + `native` 原生滤镜段（menu.conf 里的独立块，目前只有 DLSS 帧生成），`build/config.py` 据此生成配置 |
@@ -94,6 +94,9 @@ python -m build.pin --pack <pack> --id <id> --url <url>   # 拓展包组件的 p
    `presets` 定义 VS 预设（按键 / vpy / 名称 / 依赖），`packs` 定义每个档位包启用哪几个；
    `build/config.py` 会把 `input_uosc.conf` 与 `menu.conf` 的标记区重新生成，并裁掉未启用的
    `vs/*.vpy`。**不要手改两份文件标记区里的内容，也不要手写某个包专用的配置副本。**
+   例外是 k7sfunc 模板（正文调用 `k7f.FRAMEGEN_VPY` / `k7f.AJI_VPY`）：插件 DLL 已装进
+   stage 且清单未登记时由 `build/config.py` 自动追加预设（标签在 `AUTO_LABELS`、按键从
+   `AUTO_KEYS` 分配）；需要固定按键/顺序或面板行为的仍走 `manifests/config.yml`。
    `native` 段生成 `menu.conf` 里紧跟"VS 滤镜"、在"着色器"之前的原生滤镜块（目前是 `playkit` 滤镜的
    DLSS 帧生成，倍率跟随「倍数」菜单），只有列出的档位包才出现——没有引擎的包宁可整段没有，也不留点不动的项。
    `packs.base` 是中间基础 stage 的配置（`assemble` / `smoke` / `verify` 不带 `--pack` 时用它），

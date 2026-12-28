@@ -9,6 +9,9 @@
    `# >>> playkit-config:native` 与 `# <<< playkit-config:native` 之间，位置在
    VS 预设之后、着色器之前），只有列出的档位包才会出现；
 3. 按该包启用的预设裁剪 `portable_config/vs/*.vpy`：没启用的预设，vpy 不进包。
+4. 自动发现 `vs/` 里可用的 k7sfunc 模板（正文调用 `k7f.FRAMEGEN_VPY` / `k7f.AJI_VPY`
+   且 `### 依赖：` 里的插件 DLL 已装进 stage）：清单 presets 没登记的模板自动追加到
+   预设表末尾，标签取自 `AUTO_LABELS`，按键从空闲单键池分配。
 
 标记区外的一切保持基准原样，所以改动都集中在清单里，构建出来的包也能一眼看出
 "哪些预设可用、哪些为什么不可用"。
@@ -16,6 +19,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from pathlib import Path
 
@@ -60,6 +64,29 @@ MENU_HIDDEN = "\thidden=true"
 INPUT_NAME = "input_uosc.conf"
 MENU_NAME = "menu.conf"
 VS_REL = "vs"
+
+# ---------------------------------------------------------------- 自动发现
+# k7sfunc 的 mpv 模板（MEMC_*/MIX_*）正文会调用这两个入口；旧 mpv-lazy vpy 不会，
+# 以此区分"可自动上菜单的模板"与需要清单显式登记的旧预设。
+TEMPLATE_CALL = re.compile(r"\bk7f\.(FRAMEGEN_VPY|AJI_VPY)\s*\(")
+# 模板头部的依赖行：`### 依赖：vs-plugins\vflyhigh.dll + …`；只取 vs-plugins 下的
+# 插件 DLL 名（引擎包是否随包不在发现时判断，缺引擎由 vpy 自己报错/降级，不算插件缺失）。
+DEP_LINE = re.compile(r"^###\s*依赖[：:]\s*(.*)$")
+PLUGIN_DLL = re.compile(r"vs-plugins[\\/][^\s+（()]+?\.dll", re.IGNORECASE)
+# 需要 user-data 才能跑的叠加面板脚本：不自动上菜单（由清单里的 panel_set 预设承载）
+AUTO_EXCLUDE = {"MIX_AJI.vpy"}
+# 自动发现预设的标签（键为 vpy 去后缀）；未登记的兜底 "预设 <文件名>"
+AUTO_LABELS = {
+    "MEMC_FLYHIGH": "预设 补帧 FlyHigh 2-8× (DLC-vsFG)",
+    "MEMC_LSFG_3.1": "预设 补帧 LSFG 3.1 2-8× (DLC-vsFG)",
+    "MEMC_LSFG_4.0": "预设 补帧 LSFG 4.0 2-8× (DLC-vsFG)",
+    "MEMC_RIFE_AJI": "预设 补帧 RIFE-AJI 2-6×",
+    "MIX_UPSCALE_AJI": "预设 超分 AJI 2×",
+    "MIX_TFIX_AJI": "预设 时序 AJI",
+}
+# 自动发现预设可用的按键池：基准 input_uosc.conf 里未占用的单字符键（mpv.conf 关了
+# input-builtin-bindings，也没有 input.conf），按 vpy 文件名排序依次分配；用满即报错。
+AUTO_KEYS = "abdefhijkmnopqrstuwy"
 
 # input_uosc.conf 里命令列的起始宽度（沿用基准文件的排版）
 INPUT_CMD_COL = 54
@@ -193,7 +220,10 @@ def load(path: Path = CONFIG_PATH) -> dict:
 
 
 def pack_config(name: str | None) -> dict:
-    data = load()
+    return _pack_config(load(), name)
+
+
+def _pack_config(data: dict, name: str | None) -> dict:
     key = name or DEFAULT_PACK
     packs = data["packs"]
     if key not in packs:
@@ -224,6 +254,149 @@ def pack_config(name: str | None) -> dict:
         # 超分只能用 DLSS：只有本包启用了 sr.preset（默认 dlssg）才生成这一段
         "sr_on": bool(sr) and (sr.get("preset") or "dlssg") in enable,
     }
+
+
+# ---------------------------------------------------------------- 自动发现
+
+
+def _template_text(vpy: Path) -> str:
+    try:
+        return vpy.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _plugin_deps(text: str) -> list[str]:
+    """模板 `### 依赖：` 行里声明的 vs-plugins 插件 DLL（小写 basename 列表）。"""
+    for line in text.splitlines():
+        match = DEP_LINE.match(line.strip())
+        if match:
+            names = [Path(tok.replace("\\", "/")).name.lower()
+                     for tok in PLUGIN_DLL.findall(match.group(1))]
+            return sorted(set(names))
+    return []
+
+
+def template_files(vs_dir: Path) -> set[str]:
+    """vs/ 下所有 k7sfunc 模板的文件名（自动发现的候选集）。"""
+    if not vs_dir.is_dir():
+        return set()
+    return {vpy.name for vpy in vs_dir.glob("*.vpy")
+            if TEMPLATE_CALL.search(_template_text(vpy))}
+
+
+def discover_presets(stage: Path, data: dict, cfg: dict) -> list[dict]:
+    """扫描 stage 的 vs/，把"插件已装齐、清单又没登记"的 k7sfunc 模板变成预设。
+
+    判定顺序：
+    1. 只认正文调用 k7f.FRAMEGEN_VPY / k7f.AJI_VPY 的模板（旧 mpv-lazy vpy 不算），
+       并跳过 AUTO_EXCLUDE（叠加面板脚本 MIX_AJI.vpy，需要 user-data）；
+    2. 清单 presets 里任何预设（启用与否）引用过的 vpy 不再自动追加，避免重复入口；
+    3. `### 依赖：` 里列出的 vs-plugins 插件 DLL 必须在 stage 的插件目录里存在
+       （按文件名在 vs-plugins/ 与 vapoursynth/plugins/ 下递归找：vsaji.dll 实际装在
+       vs-plugins/aji/，不能按声明路径硬拼）；
+    4. 标签与包内已启用预设同名时跳过（如 vs-aji 的面板预设已提供 补帧 RIFE-AJI /
+       超分 AJI / 时序 AJI，直接模板再生成一份就是重复菜单项）。
+    """
+    vs_dir = _config_root(stage) / VS_REL
+    if not vs_dir.is_dir():
+        return []
+    manual_vpys = {Path(p).name for preset in data["presets"] for p in _preset_vpys(preset)}
+    enabled_labels = {p["label"] for p in data["presets"] if p["id"] in cfg["enable"]}
+    used_keys = {p["key"] for p in data["presets"]}
+    ids = {p["id"] for p in data["presets"]}
+    plugin_dirs = (stage / "vs-plugins",
+                   stage / "Lib" / "site-packages" / "vapoursynth" / "plugins")
+    dll_names = {p.name.lower() for d in plugin_dirs if d.is_dir()
+                 for p in d.rglob("*.dll")}
+    keys = (k for k in AUTO_KEYS if k not in used_keys)
+    found: list[dict] = []
+    for vpy in sorted(vs_dir.glob("*.vpy")):
+        if vpy.name in manual_vpys or vpy.name in AUTO_EXCLUDE:
+            continue
+        text = _template_text(vpy)
+        call = TEMPLATE_CALL.search(text)
+        if not call:
+            continue
+        deps = _plugin_deps(text)
+        if not deps or any(dep not in dll_names for dep in deps):
+            continue
+        label = AUTO_LABELS.get(vpy.stem, f"预设 {vpy.stem}")
+        if label in enabled_labels:
+            continue
+        key = next(keys, None)
+        if key is None:
+            common.fail(f"自动发现的预设超过按键池上限（{AUTO_KEYS}）: {vpy.name}")
+        pid = f"auto_{vpy.stem.lower()}"
+        while pid in ids:
+            pid += "_"
+        ids.add(pid)
+        rel = f"{VS_REL}/{vpy.name}"
+        entry = {
+            "id": pid,
+            "key": key,
+            "vpy": rel,
+            "vpys": [rel],
+            "label": label,
+            "gpu": True,
+            "auto": True,
+        }
+        if call.group(1) == "FRAMEGEN_VPY":
+            entry["multi"] = True
+        found.append(entry)
+    return found
+
+
+# 预设按标签里的层（`预设 <层> ...`）排组：自动发现的预设插进同层，而不是追加到菜单末尾
+LAYER_ORDER = {"补帧": 0, "超分": 1, "时序": 2, "叠加": 3}
+
+
+def _label_layer(label: str) -> str:
+    parts = label.split()
+    return parts[1] if len(parts) >= 2 and parts[0] == "预设" else ""
+
+
+def _merge_auto(presets: list[dict], enable: set[str], auto: list[dict]) -> list[dict]:
+    """把自动发现的预设插到同层预设组里，保持菜单按层分组。
+
+    插入位置是第一个「层序更靠后」或「同层但属于面板预设（panel_set）」的已启用预设之前；
+    所以未登记的新补帧模板会排在已登记的补帧引擎之后、RIFE-AJI 面板预设之前。
+    层名认不出来的（兜底标签）仍追加到末尾。
+    """
+    merged = list(presets)
+    enabled = set(enable)
+    for entry in auto:
+        rank = LAYER_ORDER.get(_label_layer(entry["label"]))
+        pos = len(merged)
+        if rank is not None:
+            for i, preset in enumerate(merged):
+                if preset["id"] not in enabled:
+                    continue
+                other = LAYER_ORDER.get(_label_layer(preset.get("label", "")))
+                if other is None:
+                    continue
+                if other > rank or (other == rank and preset.get("panel_set")):
+                    pos = i
+                    break
+        merged.insert(pos, entry)
+        enabled.add(entry["id"])
+    return merged
+
+
+def effective_config(stage: Path, pack: str | None = None) -> dict:
+    """清单配置 + stage 里自动发现的预设（apply/check/regress 共用同一份结果）。"""
+    data = load()
+    cfg = _pack_config(data, pack)
+    auto = discover_presets(stage, data, cfg)
+    cfg["auto"] = auto
+    if auto:
+        cfg["enable"] = set(cfg["enable"]) | {p["id"] for p in auto}
+        cfg["presets"] = _merge_auto(cfg["presets"], cfg["enable"], auto)
+        framegen_on = any(p.get("multi") for p in cfg["presets"]
+                          if p["id"] in cfg["enable"])
+        cfg["multi_on"] = bool(cfg["multi"]) and framegen_on
+        cfg["vpypar_on"] = bool(cfg["vpypar"]) and framegen_on
+    return cfg
 
 
 # ---------------------------------------------------------------- 生成文本
@@ -478,11 +651,16 @@ def prune_vpy(cfg_root: Path, keep: set[str]) -> int:
     return removed
 
 
-def apply(stage: Path, pack: str | None = None) -> None:
-    """铺基准配置，并按 pack 生成预设区、裁剪 vpy。"""
+def apply(stage: Path, pack: str | None = None, *, final: bool = True) -> None:
+    """铺基准配置，并按 pack 生成预设区、裁剪 vpy。
+
+    final=False 用于全量包"基础组件刚装完、档位组件还没装"的中间轮次（以及 dev
+    本地 DLL 覆盖之前）：只渲染当前可用的预设、保留所有 k7sfunc 模板文件不裁，
+    等组件/DLL 装齐后再以 final=True 重跑一次，自动发现才能看到新插件并决定去留。
+    """
     if not BASE_DIR.exists():
         common.fail("仓库缺少 portable_config/（打包基准配置）")
-    cfg = pack_config(pack)
+    cfg = effective_config(stage, pack)
     presets, enable = cfg["presets"], cfg["enable"]
 
     # 本地跑过 mpv 之后基准目录里会多出 saved-props.json（save_global_props.lua
@@ -508,15 +686,18 @@ def apply(stage: Path, pack: str | None = None) -> None:
                  VPY_BEGIN + MENU_HIDDEN, VPY_END + MENU_HIDDEN)
 
     keep = _keep_vpys(presets, enable)
+    if not final:
+        keep |= template_files(_config_root(stage) / VS_REL)
     removed = prune_vpy(_config_root(stage), keep)
-    common.log(f"配置清单: pack={cfg['name']}，启用 {len(keep)} 个预设，"
+    auto_note = f"（自动发现 {len(cfg['auto'])} 个）" if cfg["auto"] else ""
+    common.log(f"配置清单: pack={cfg['name']}，启用 {len(enable)} 个预设{auto_note}，"
                f"原生滤镜 {len(cfg['native_entries'])} 项，移除 {removed} 个未启用的 vpy")
-    check(stage, pack)
+    check(stage, pack, final=final)
 
 
-def check(stage: Path, pack: str | None = None) -> None:
+def check(stage: Path, pack: str | None = None, *, final: bool = True) -> None:
     """校验 stage 里的配置确实符合清单（标记、vpy 集合、启用项都存在）。"""
-    cfg = pack_config(pack)
+    cfg = effective_config(stage, pack)
     cfg_root = _config_root(stage)
     # input_uosc.conf 是按键表，# 注释安全；menu.conf 由 select.lua 每行都当菜单项
     for name, begin_text, end_text in (
@@ -599,8 +780,10 @@ def check(stage: Path, pack: str | None = None) -> None:
         if not (stage / rel).exists():
             common.fail(f"pack={cfg['name']} 的原生滤镜 {entry['id']} 缺少 {rel}")
 
-    keep = _keep_vpys(cfg["presets"], cfg["enable"])
     vs_dir = cfg_root / VS_REL
+    keep = _keep_vpys(cfg["presets"], cfg["enable"])
+    if not final:
+        keep |= template_files(vs_dir)
     actual = {p.name for p in vs_dir.glob("*.vpy")} if vs_dir.is_dir() else set()
     missing = sorted(keep - actual)
     if missing:

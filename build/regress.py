@@ -158,7 +158,7 @@ def regress(stage: Path, pack: str, gpu: bool, only: list[str],
     stage = stage.resolve()
     if not (stage / "mpv.exe").exists():
         common.fail(f"stage 里没有 mpv.exe: {stage}")
-    pc = config_mod.pack_config(pack)
+    pc = config_mod.effective_config(stage, pack)
 
     presets = [p for p in pc["presets"] if p["id"] in pc["enable"]]
     natives = list(pc["native_entries"])

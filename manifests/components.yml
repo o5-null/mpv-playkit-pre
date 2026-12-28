@@ -238,28 +238,35 @@ components:
   # 没有再 LoadPlugin 这个路径，避免"自动加载 + 手动加载"两份实例。
   - id: vs-framegen-dlls
     kind: archive
-    summary: 帧生成插件 DLL（vdlssg / vxessfg / vvfg / vfsr4）
+    summary: 帧生成插件 DLL（vdlssg / vxessfg / vvfg / vfsr4）与内核 cubin
     upstream: o5-null/vs-framegen
     license: MIT
     extract: zip
     install_to: .
-    # 发行包里的引擎与运行时目录（v0.2.0 起是 vs-plugins/dlss45、vs-plugins/xessfg；
-    # 0.3.0 起另有 vfg/、fsr4/、anr/ 与 vanr.dll、vanrvk.dll；旧版是 vs-plugins/bin/<引擎>）
-    # 基础包只要四个核心 DLL，这些目录与 ANR 插件交给档位包
+    # 发行包里的引擎与运行时目录（0.6.0 起：dlss45/xessfg/vfg/fsr4/anr/flyhigh/lsfg，
+    # 根目录八个插件 DLL 与三个 cubin；旧版是 vs-plugins/bin/<引擎>）。
+    # 基础包只要四个核心 DLL 与三个 cubin；引擎目录与 ANR/FlyHigh/LSFG 插件交给档位包
     exclude:
       - vs-plugins/dlss45
       - vs-plugins/xessfg
       - vs-plugins/vfg
       - vs-plugins/fsr4
       - vs-plugins/anr
+      - vs-plugins/flyhigh
+      - vs-plugins/lsfg
       - vs-plugins/vanr.dll
       - vs-plugins/vanrvk.dll
+      - vs-plugins/vflyhigh.dll
+      - vs-plugins/vlsfg.dll
       - vs-plugins/bin
     provides:
       - vs-plugins/vdlssg.dll
       - vs-plugins/vxessfg.dll
       - vs-plugins/vvfg.dll
       - vs-plugins/vfsr4.dll
+      - vs-plugins/dlssg_kernels.cubin
+      - vs-plugins/vsgpu_kernels.cubin
+      - vs-plugins/cuda_flow_kernels.cubin
 
   # 包布局文件：便携标记（portable.vs）与插件目录占位。
   # 没有版本，也不下载——直接取自本仓库 configs/。

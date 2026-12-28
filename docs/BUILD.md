@@ -89,12 +89,12 @@ CI 里用 `PLAYKIT_VERSION`。
 改完 `k7sfunc` / 配置却不想 commit+push 再等 CI 时用这个：
 
 ```bat
-mpv-playkit-build.bat dev vsdlssg --no-archive
+mpv-playkit-build.bat dev vsdlssg
 mpv-playkit-build.bat dev vsdlssg --local k7sfunc        :: 默认就是它
 mpv-playkit-build.bat dev vsdlssg --local all            :: 所有能读工作区的组件
 mpv-playkit-build.bat dev all --local none --no-mpv      :: 全走 lock，不碰网络外的 mpv
 mpv-playkit-build.bat dev vsdlssg --no-local-dlls        :: 不重编插件 DLL，只用现有产物
-uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
+uv run --no-project --with pyyaml build_dev.py vsdlssg
 ```
 
 `--local`（可重复、可逗号分隔）决定哪些组件改读工作区源码，默认 `k7sfunc`；
@@ -110,10 +110,20 @@ uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
   `--mpv-source fork` 才走 `build-mpv.sh` 从 `mpv-src` 重编、`package_windows.py` 出
   `dist\mpv-x86_64-playkit-local.zip` 并通过 `PLAYKIT_MPV_ARCHIVE` 交给装配（`native` 段为空，
   原生滤镜菜单不出）。两种来源都不改 lock。`--no-mpv` 保留为 `--mpv-source cache` 的旧写法。
-- **插件 DLL 强制重编**：`vs-fg\src\build.bat`（vdlssg / vxessfg / vvfg / vfsr4）
-  和 `vsaji\scripts\build-plugin.ps1`（`out\vsaji.dll`）在装配前先就地重编，编完覆盖
+- **插件 DLL 按源码指纹重编**：`vs-fg\src\build.bat`（全部引擎 DLL）和
+  `vsaji\scripts\build-plugin.ps1`（`out\vsaji.dll`）在装配前先就地重编，编完覆盖
   stage 里 `vs-plugins\` 与 `vs-plugins\aji\` / `vapoursynth\plugins\` 的上游版本；
-  仓库不存在才跳过，仓库在而编译失败一律中止。`--no-local-dlls` 跳过这一步。
+  引擎 DLL 与运行时目录清单从 `vs-fg\src\common\profiles.h` 自动发现（`FG_NS` /
+  `FG_PROXY_DIR`），以后新增引擎无需再改 `build_dev.py`；仓库不存在才跳过，
+  仓库在而编译失败一律中止。`--no-local-dlls` 跳过这一步。
+  dev 的所有源码构建（interop 的 mpv / FFmpeg / VS R82 / vsxexport / vs-fg，以及
+  `--local-dlls-only` / `--vsfg-source local` / `--mpv-source fork` 的本地 DLL 与 mpv）
+  都先比较源码指纹：`.work\build-stamps\<label>.stamp` 第二行保存上次成功构建时源码树
+  （git 跟踪及未忽略文件，排除构建生成物；路径 + mtime_ns + 大小做 SHA1）的指纹。
+  产物齐全且指纹一致就跳过编译、直接复用；源码有任何改动（哪怕只改了被多目标共享的
+  头文件）都会重编，不依赖「最新产物 mtime vs 最新源码 mtime」——增量构建只刷新受影响
+  的 DLL，时间戳比较会被部分构建误判为已最新。没有指纹的旧产物会重编一次建立基线；
+  `PLAYKIT_FORCE_BUILD=1` 可强制全部重编。
   只想验证插件编得过，可用 `mpv-playkit-build.bat x` / `cl`（等价
   `build_dev.py --local-dlls-only`，只重编 DLL 不装配）。
 - **产物直接铺到 `dev\mpv`**：装配先落在 `.work\dev-stage\<包名>\`，校验通过后按
@@ -121,9 +131,10 @@ uv run --no-project --with pyyaml build_dev.py vsdlssg --no-archive
   `--no-player` 不碰播放器），镜像完删掉暂存目录（`--keep-stage` 保留）。
   `dev\mpv` 就是本机播放器，构建结束直接跑里面的 `mpv.exe`；镜像前会探测
   `mpv.exe` / `python.exe` 是否被占用，正在播就先关掉。
-  另外每个档位仍会出 `dev\<包名>.zip`（`--no-archive` 跳过），
-  `dev\<包名>.dev.json` 记录 `player` / `local_workspace` / `mpv` / `archive` / `built_at`。
-  给了多个档位包时，`dev\mpv` 只会留下最后一个（其余只出 zip）。整目录可随时删（已在 `.gitignore` 里）。
+  dev 构建**不生成 zip/7z 归档**，只输出 `dev\<包名>.dev.json` 构建摘要
+  （记录 `player` / `local_workspace` / `mpv` / `built_at` 等）。
+  给了多个档位包时，`dev\mpv` 只会留下最后一个，其余档位不会保留产物。
+  目录可随时删（已在 `.gitignore` 里）。
 
 ## 出包格式
 
@@ -210,13 +221,17 @@ packs:
     enable: [mvt_lq, dlssg, xessfg, vfg, fsr4, aji_rife, aji_upscale, aji_tfix, aji_stack]
 ```
 
-`build/config.py` 对 stage 做三件事：
+`build/config.py` 对 stage 做四件事：
 
 1. 用 `presets` 的顺序重写 `input_uosc.conf` 与 `menu.conf` 里
    `# >>> playkit-config:vf` … `# <<< playkit-config:vf` 之间的内容；
    启用的行是可用键位，未启用的行整行加 `#` 并在行尾/标签后注明缺哪个组件。
-2. 删掉 `vs/` 里未启用的 `.vpy`（真正的裁剪；清单外的 vpy 会报错）。
-3. 保留文件原有行尾（这两份是 CRLF），再自检标记区、启用集合与 `vs/` 是否一致。
+2. 自动发现 `vs/` 里可用的 k7sfunc 模板（正文调用 `k7f.FRAMEGEN_VPY` / `k7f.AJI_VPY`，
+   `### 依赖：` 的 vs-plugins 插件 DLL 在 stage 里存在，且清单没登记、标签不与已启用预设
+   重复），追加到预设表末尾（标签 `AUTO_LABELS`、按键从空闲单键池 `AUTO_KEYS` 分配）。
+3. 删掉 `vs/` 里未启用的 `.vpy`（真正的裁剪；清单外的非模板 vpy 会报错）。中间轮次
+   （`apply(..., final=False)`）保留 k7sfunc 模板不裁，等档位组件/本地 DLL 装齐后再最终裁剪。
+4. 保留文件原有行尾（这两份是 CRLF），再自检标记区、启用集合与 `vs/` 是否一致。
 
 改完之后直接对已有 stage 重算，不需要重新下载：
 
@@ -227,8 +242,10 @@ python -m build verify --stage dist/stage/<...> --pack vsdlssg
 
 全量档位包（`pack --name vsdlssg`）里，基础包先按本档包名装配一次，组件装完后再按包名
 重算一次——所以 `k7sfunc` 组件带来的引擎 vpy 不会被基础 stage 的 `base` 配置裁掉。
-基础 stage（`build assemble` / `all`，不带 `--pack`）按 `base` 生成，只含 mpv + k7sfunc
-基础依赖就能跑的预设（当前只有 `mvt_lq`）；`base` 不是交付物，用户拿到的是两个档位包。
+中间轮次用 `final=False` 生成配置（保留所有 k7sfunc 模板），档位组件装完后才最终裁剪，
+自动发现才能看到档位组件/本地 dev 覆盖进来的插件 DLL。基础 stage（`build assemble` /
+`all`，不带 `--pack`）按 `base` 生成，只含 mpv + k7sfunc 基础依赖就能跑的预设（当前只有
+`mvt_lq`）；`base` 不是交付物，用户拿到的是两个档位包。
 
 ## 换版本
 

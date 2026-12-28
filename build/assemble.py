@@ -346,9 +346,14 @@ def run_post_steps(stage: Path, comp: dict) -> None:
 # ---------------------------------------------------------------- 配置与配套文件
 
 
-def copy_configuration(stage: Path, pack: str | None = None) -> None:
-    """铺基准 portable_config，再按配置清单生成该包的差异（预设区 + vpy 裁剪）。"""
-    config.apply(stage, pack)
+def copy_configuration(stage: Path, pack: str | None = None, *,
+                       final: bool = True) -> None:
+    """铺基准 portable_config，再按配置清单生成该包的差异（预设区 + vpy 裁剪）。
+
+    final=False 留给全量档位包：档位组件还没装时先保留 k7sfunc 模板，
+    等 pack.assemble_pack 装完档位组件后再以 final=True 生成最终配置。
+    """
+    config.apply(stage, pack, final=final)
 
 
 def copy_licenses(stage: Path, selected: list[dict]) -> None:
@@ -452,7 +457,8 @@ def assemble(version: str, with_ids: list[str] | None = None,
              without_ids: list[str] | None = None,
              stage: Path | None = None,
              pack: str | None = None,
-             local_ids: list[str] | None = None) -> Path:
+             local_ids: list[str] | None = None,
+             config_final: bool = True) -> Path:
     selected = select_components(with_ids, without_ids)
     local_ids = list(local_ids or [])
     common.log(f"装配 {common.PROJECT_NAME} {version}，组件: "
@@ -474,7 +480,7 @@ def assemble(version: str, with_ids: list[str] | None = None,
     # 否则 vs-plugins 里的 vvfg/vdlssg 会让 vf_playkit 直接失败。
     overlay_bridge_dlls(stage)
 
-    copy_configuration(stage, pack)
+    copy_configuration(stage, pack, final=config_final)
     copy_licenses(stage, selected)
     write_build_info(stage, version, selected, archives, local_ids=local_ids)
     if local_ids:

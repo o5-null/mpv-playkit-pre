@@ -1,7 +1,8 @@
 # 右键菜单设计（agent 约定）
 
 适用范围：本仓库生成的 `portable_config/menu.conf`。唯一来源是 `manifests/config.yml`，
-由 `build/config.py` 生成标记区；**不要手改 menu.conf 标记区**。
+由 `build/config.py` 生成标记区（另会追加自动发现的 k7sfunc 模板预设，见 `AUTO_LABELS`）；
+**不要手改 menu.conf 标记区**。
 
 ## 一条原则
 
